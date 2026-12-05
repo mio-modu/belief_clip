@@ -16,7 +16,7 @@ from PIL import Image, ImageFilter
 HERE   = os.path.dirname(os.path.abspath(__file__))
 SCENE  = os.path.join(HERE, '..', 'scene')
 OUT    = os.path.join(SCENE, 'assets')
-W, H   = 1484, 980          # 편지지 크기(px). index.html 의 #sheetwrap 과 같게.
+W, H   = 1700, 1012          # 편지지 크기(px). config 의 look.sheetW/H 와 같게.
 
 TOOTH   = 0.80              # 종이 올의 세기 (0.4 잔잔 ~ 1.4 거칠게)
 MOTTLE  = 0.70              # 펄프가 뭉친 구름무늬

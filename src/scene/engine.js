@@ -14,7 +14,13 @@
 const CFG  = window.LETTER;
 const DUR  = CFG.duration;
 const W = 1920, H = 1080;
-const LOOK = Object.assign({lineHeight:78,fontSize:45,titleSize:58,signSize:64,ink:'#231c11'}, CFG.look||{});
+const LOOK = Object.assign({
+  lineHeight:78, fontSize:45, titleSize:58, signSize:64, ink:'#231c11',
+  sheetW:1484, sheetH:980, sheetX:218, sheetY:50,   // 편지지 크기와 위치
+  padX:96, padY:56,                                  // 편지지 안쪽 여백
+  paraGap:null, signGap:null,                        // 문단 사이 / 서명 위 간격 (null = 줄간격 기준)
+  penScale:0.70,                                     // 연필 크기
+}, CFG.look||{});
 const PACE = Object.assign({intro:6, turn:5, ending:14.4}, CFG.pace||{});
 const LH   = LOOK.lineHeight;
 const HEART_ON = (CFG.ending && CFG.ending.kind) !== 'fade';
@@ -29,6 +35,15 @@ const SHADOW = 'drop-shadow(0 3px 4px rgba(62,44,30,.13)) drop-shadow(0 26px 46p
   r.setProperty('--fsT',   LOOK.titleSize + 'px');
   r.setProperty('--fsS',   LOOK.signSize + 'px');
   r.setProperty('--ink',   LOOK.ink);
+  r.setProperty('--shW',   LOOK.sheetW + 'px');
+  r.setProperty('--shH',   LOOK.sheetH + 'px');
+  r.setProperty('--shX',   LOOK.sheetX + 'px');
+  r.setProperty('--shY',   LOOK.sheetY + 'px');
+  r.setProperty('--padX',  LOOK.padX + 'px');
+  r.setProperty('--padY',  LOOK.padY + 'px');
+  r.setProperty('--ruleX', (LOOK.padX - 4) + 'px');
+  r.setProperty('--gapP',  (LOOK.paraGap == null ? LH : LOOK.paraGap) + 'px');
+  r.setProperty('--gapS',  (LOOK.signGap == null ? LH*2 : LOOK.signGap) + 'px');
   if (CFG.title) document.title = CFG.title;
 })();
 
@@ -564,7 +579,7 @@ function renderAt(t) {
   else {
     pencil.style.opacity = ps.show.toFixed(3);
     pencil.style.transform =
-      `translate3d(${ps.x.toFixed(2)}px,${ps.y.toFixed(2)}px,0) rotate(${ps.rot.toFixed(2)}deg) scale(${(0.70+ps.lift*0.05).toFixed(4)})`;
+      `translate3d(${ps.x.toFixed(2)}px,${ps.y.toFixed(2)}px,0) rotate(${ps.rot.toFixed(2)}deg) scale(${(LOOK.penScale+ps.lift*0.05).toFixed(4)})`;
     pencil.style.setProperty('--lift', ps.lift.toFixed(3));
   }
   drawDust(t, 1 - smooth(inv(t, T_BLACK-2, T_BLACK+1)));
