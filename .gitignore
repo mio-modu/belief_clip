@@ -1,0 +1,9 @@
+# generated video + intermediate frames
+*.mp4
+*.m4a
+frames_out/
+# personal source photographs and the plates derived from them
+src/scene/assets/
+assets/
+pcm.raw
+*.ttf

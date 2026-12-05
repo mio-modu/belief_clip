@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>우리의 멘토님들께</title>
+<style>
+@font-face{font-family:'Pen';src:url('assets/NanumPenScript.ttf') format('truetype');font-display:block}
+@font-face{font-family:'Brush';src:url('assets/NanumBrushScript.ttf') format('truetype');font-display:block}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:#1a1512}
+
+/* ---------- background plates ---------- */
+.bg{position:absolute;inset:-9%;background-size:cover;background-position:center;
+    will-change:transform,opacity;transform-origin:center}
+#bgC{background-image:url('assets/bgC_fog.jpg');filter:saturate(1.10) brightness(1.03)}
+#bgA{background-image:url('assets/bgA_fog.jpg');filter:saturate(1.22) sepia(.14) brightness(1.07) contrast(.96)}
+#bgB{background-image:url('assets/bgB_fog.jpg');filter:saturate(1.28) sepia(.17) brightness(1.11) contrast(.95)}
+#bgAc{background-image:url('assets/bgA_clear.jpg')}
+#bgBc{background-image:url('assets/bgB_clear.jpg')}
+
+/* warm veil + top/bottom falloff keeps the sheet legible */
+#warm{position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(120% 92% at 50% 42%, rgba(255,251,240,.30) 0%, rgba(255,244,224,.10) 50%, rgba(96,72,52,.20) 100%),
+    linear-gradient(180deg, rgba(74,56,40,.18) 0%, rgba(74,56,40,0) 28%, rgba(74,56,40,0) 74%, rgba(62,46,33,.22) 100%)}
+
+#dust{position:absolute;inset:0;pointer-events:none}
+.mote{position:absolute;left:0;top:0;border-radius:50%;
+  background:radial-gradient(circle at 36% 32%, rgba(255,250,232,.95), rgba(255,238,202,.30) 58%, rgba(255,230,190,0) 72%)}
+
+#grain{position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay;
+  background-image:url('assets/paper.png');background-size:760px 1030px}
+
+/* ---------- letter sheet ---------- */
+#sheetwrap{position:absolute;left:218px;top:74px;width:1484px;height:932px}
+.sheet{position:absolute;inset:0;border-radius:4px;transform-origin:50% 62%;
+  background:
+     linear-gradient(176deg,#fffdf7 0%,#fdf8ec 38%,#f8f1e1 78%,#f3ead6 100%);
+  box-shadow:
+     0 2px 3px rgba(60,42,28,.10),
+     0 14px 28px rgba(58,40,26,.17),
+     0 46px 96px rgba(44,30,20,.32),
+     0 1px 0 rgba(255,255,255,.85) inset;
+  will-change:transform,opacity,filter}
+.sheet .tex{position:absolute;inset:0;border-radius:4px;opacity:.50;pointer-events:none;
+  background-image:url('assets/paper.png');background-size:1484px 932px;mix-blend-mode:multiply}
+/* a breath of warmth in the upper-left, as if lit from a window */
+.sheet::after{content:'';position:absolute;inset:0;border-radius:4px;pointer-events:none;
+  background:radial-gradient(86% 70% at 24% 12%, rgba(255,252,240,.85), rgba(255,246,226,0) 62%),
+             radial-gradient(70% 60% at 88% 96%, rgba(120,92,62,.10), rgba(120,92,62,0) 60%)}
+
+.content{position:absolute;inset:0;padding:62px 96px;display:flex;flex-direction:column;
+  justify-content:center;
+  font-family:'Pen',sans-serif;font-size:46px;line-height:83px;color:#352a1f;
+  letter-spacing:.012em;word-break:keep-all;text-align:left}
+.blk{position:relative}
+.blk.p{margin-bottom:30px;text-indent:0}
+.blk.title{font-size:58px;line-height:98px;color:#2e2317;margin-bottom:26px;letter-spacing:.02em}
+.blk.sign{font-family:'Brush',sans-serif;font-size:64px;line-height:104px;
+  text-align:right;margin-top:56px;color:#2b2116}
+.c{display:inline-block;opacity:0;will-change:opacity,clip-path,filter,transform}
+
+/* ---------- pencil ---------- */
+#pencil{position:absolute;left:218px;top:74px;width:0;height:0;opacity:0;
+  will-change:transform,opacity;pointer-events:none;z-index:40}
+#pencil svg{position:absolute;left:-30px;top:-290px;overflow:visible;transform-origin:30px 297px;
+  filter:drop-shadow(calc(2px + var(--lift,0)*10px) calc(7px + var(--lift,0)*16px)
+         calc(5px + var(--lift,0)*12px) rgba(60,42,28,calc(.34 - var(--lift,0)*.12)))}
+
+#black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:90}
+</style></head>
+<body>
+<div id="stage">
+  <div class="bg" id="bgC"></div>
+  <div class="bg" id="bgA"></div>
+  <div class="bg" id="bgB"></div>
+  <div class="bg" id="bgAc"></div>
+  <div class="bg" id="bgBc"></div>
+  <div id="warm"></div>
+  <div id="grain"></div>
+  <div id="dust"></div>
+  <div id="sheetwrap"></div>
+
+  <div id="pencil"><svg width="60" height="300" viewBox="0 0 60 300">
+    <defs>
+      <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0"   stop-color="#6d4430"/><stop offset=".14" stop-color="#a9704f"/>
+        <stop offset=".34" stop-color="#d79e76"/><stop offset=".50" stop-color="#e8b58c"/>
+        <stop offset=".66" stop-color="#cc9068"/><stop offset=".86" stop-color="#90583c"/>
+        <stop offset="1"   stop-color="#623a28"/></linearGradient>
+      <linearGradient id="wd" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0"   stop-color="#b58f67"/><stop offset=".30" stop-color="#eed7b6"/>
+        <stop offset=".52" stop-color="#f7e8ce"/><stop offset=".74" stop-color="#dcc09a"/>
+        <stop offset="1"   stop-color="#a87f58"/></linearGradient>
+      <linearGradient id="gr" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0"   stop-color="#2b2724"/><stop offset=".42" stop-color="#5d574f"/>
+        <stop offset=".62" stop-color="#413b35"/><stop offset="1"  stop-color="#211d1a"/></linearGradient>
+      <linearGradient id="bnd" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#9c7a3c"/><stop offset=".40" stop-color="#e5cf92"/>
+        <stop offset=".60" stop-color="#c9ab62"/><stop offset="1" stop-color="#8a6a33"/></linearGradient>
+    </defs>
+    <!-- barrel -->
+    <path d="M13 6 q17 -7 34 0 L47 232 L13 232 Z" fill="url(#bar)"/>
+    <!-- hex facet highlights -->
+    <path d="M24 4 L24 232" stroke="rgba(255,235,210,.34)" stroke-width="1.6" fill="none"/>
+    <path d="M36 4 L36 232" stroke="rgba(90,52,34,.30)"   stroke-width="1.6" fill="none"/>
+    <!-- brass band -->
+    <rect x="13" y="214" width="34" height="13" fill="url(#bnd)"/>
+    <!-- sharpened wood cone -->
+    <path d="M13 232 L47 232 L34.5 282 L25.5 282 Z" fill="url(#wd)"/>
+    <path d="M30 233 L30 281" stroke="rgba(150,116,78,.40)" stroke-width="1.3"/>
+    <!-- graphite -->
+    <path d="M25.5 282 L34.5 282 L30 297 Z" fill="url(#gr)"/>
+    <!-- soft top cap -->
+    <path d="M13 6 q17 -7 34 0 q-17 5 -34 0 Z" fill="rgba(255,240,222,.55)"/>
+  </svg></div>
+
+  <div id="black"></div>
+</div>
+<script src="letter.js"></script>
+</body></html>
