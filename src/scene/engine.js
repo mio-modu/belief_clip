@@ -39,6 +39,13 @@ if (CFG.title) BLOCKS.push({ t:'title', s:[CFG.title] });
 if (CFG.closing)   BLOCKS.push({ t:'p',    s:[CFG.closing] });
 if (CFG.signature) BLOCKS.push({ t:'sign', s:[CFG.signature] });
 
+/* 페이지 전환의 호흡 — 장을 넘길 때 배경이 혼자 보이는 시간을 만든다.
+     turn 구간 = [대기][편지지 나감][배경만][편지지 스며듦]                */
+const EXIT_WAIT  = 0.6;   // 마지막 글자를 쓰고 잠깐 머문다
+const EXIT_LEN   = 2.8;   // 편지지가 넘어가며 사라진다
+const ENTER_LEN  = 4.2;   // 다음 편지지가 천천히 스며든다
+const SCENE_FADE = 2.0;   // 배경이 바뀌는 데 걸리는 시간 (그 사이엔 편지지가 없다)
+
 let PAGES = [];    // 자동 분할 결과
 let SCHED = [];    // 자동 타임라인
 let INTRO_END = PACE.intro, T_LIFT, T_SHARP, T_HEART, T_SAND, T_BLACK;
@@ -308,11 +315,12 @@ function kb(el,t,c){ const p=cl((t-c.t0)/c.len,0,1.4);
   el.style.transform=`translate3d(${lerp(c.x0,c.x1,p)}px,${lerp(c.y0,c.y1,p)}px,0) scale(${lerp(c.s0,c.s1,p)})`; }
 function drawScenes(t) {
   for (let i = 0; i < bgEls.length; i++) {
+    // 배경은 편지지가 비켜난 뒤에 바뀌고, 다음 편지지가 오기 전에 다 드러난다
     const inT  = i === 0 ? null : SCHED[i-1].turn;
     const outT = SCHED[i].turn;
     let o = 1;
-    if (inT)  o *= smooth(inv(t, inT[0]+1.0, inT[1]-0.5));
-    if (outT) o *= 1 - smooth(inv(t, outT[0]+1.0, outT[1]-0.5));
+    if (inT)  { const a = inT[0]+EXIT_WAIT+EXIT_LEN-0.4; o *= smooth(inv(t, a, a+SCENE_FADE)); }
+    if (outT) { const a = outT[0]+EXIT_WAIT+EXIT_LEN-0.4; o *= 1 - smooth(inv(t, a, a+SCENE_FADE)); }
     bgEls[i].style.opacity = o.toFixed(3);
     kb(bgEls[i], t, KB[i]);
   }
@@ -339,21 +347,22 @@ function drawDust(t,a){
 function sheetState(pi, t) {
   const sc = SCHED[pi];
   let inStart, inEnd;
-  if (pi === 0) { inStart = 2; inEnd = INTRO_END; }
-  else { const pt = SCHED[pi-1].turn; inEnd = pt[1];
-         inStart = pt[1] - ((pt[1]-pt[0]) > 7 ? 4.2 : 3.4); }
-  let o=0, y=130, x=0, rot=3.4, s=0.95, blur=5;
+  if (pi === 0) { inEnd = INTRO_END; inStart = Math.max(0.8, inEnd - ENTER_LEN); }
+  else { const pt = SCHED[pi-1].turn; inEnd = pt[1]; inStart = pt[1] - ENTER_LEN; }
+  const exit0 = sc.turn ? sc.turn[0] + EXIT_WAIT : Infinity;
+  let o=0, y=96, x=0, rot=2.2, s=0.965, blur=7;
 
   if (t < inStart) { o=0; }
   else if (t < inEnd) {
+    // 스르르 — 옅게 떠오르며 자리를 잡는다. 그동안 배경이 비쳐 보인다.
     const p = easeOut(inv(t, inStart, inEnd));
-    o = smooth(cl(p*1.3,0,1));
-    y = lerp(130,0,p); x = lerp(46,0,p); rot = lerp(3.4,0,p); s = lerp(0.95,1,p);
-    blur = lerp(5,0,cl(p*1.6,0,1));
-  } else if (!sc.turn || t < sc.turn[0] + 1.0) { o=1; y=0; x=0; rot=0; s=1; blur=0; }
+    o = smooth(p);
+    y = lerp(96,0,p); x = lerp(30,0,p); rot = lerp(2.2,0,p); s = lerp(0.965,1,p);
+    blur = lerp(7,0,cl(p*1.35,0,1));
+  } else if (!sc.turn || t < exit0) { o=1; y=0; x=0; rot=0; s=1; blur=0; }
   else {
-    const p = easeIn(inv(t, sc.turn[0]+1.0, sc.turn[0]+3.8));
-    o = 1 - smooth(cl(p*1.2,0,1));
+    const p = easeIn(inv(t, exit0, exit0 + EXIT_LEN));
+    o = 1 - smooth(cl(p*1.15,0,1));
     y = lerp(0,-190,p); x = lerp(0,-108,p); rot = lerp(0,-6.0,p); s = lerp(1,1.08,p);
     blur = p*9;
   }
