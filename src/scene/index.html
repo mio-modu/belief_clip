@@ -14,6 +14,18 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
 #endveil{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:50;
   background:radial-gradient(78% 72% at 50% 50%, #2a1d10 0%, #170f07 58%, #080502 100%)}
 #fx{position:absolute;inset:0;pointer-events:none;z-index:60}
+/* ---------- 엔딩: 극장 단체사진 ---------- */
+#finale{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:55;
+  background-size:cover;background-position:center;transform-origin:50% 50%;
+  will-change:transform,opacity}
+#finscrim{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:56;
+  background:linear-gradient(180deg, rgba(12,7,2,.36) 0%, rgba(12,7,2,0) 24%,
+             rgba(12,7,2,0) 44%, rgba(10,6,1,.50) 72%, rgba(8,4,1,.84) 100%)}
+#fintext{position:absolute;inset:0;pointer-events:none;z-index:58}
+#fintext .fl{position:absolute;left:0;right:0;text-align:center;opacity:0;
+  font-family:'Brush',sans-serif;color:#fff4de;letter-spacing:.035em;
+  text-shadow:0 2px 12px rgba(28,14,2,.8), 0 10px 40px rgba(18,9,1,.66);
+  will-change:opacity,transform}
 
 #warm{position:absolute;inset:0;pointer-events:none;
   background:
@@ -84,6 +96,9 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
   <div id="warm"></div>
   <div id="grain"></div>
   <div id="dust"></div>
+  <div id="finale"></div>
+  <div id="finscrim"></div>
+  <div id="fintext"><div class="fl" id="fl1"></div><div class="fl" id="fl2"></div></div>
   <img id="pre_deckle" src="assets/deckle.png" style="position:absolute;width:1px;height:1px;opacity:.004;pointer-events:none">
 <div id="sheetwrap"></div>
 

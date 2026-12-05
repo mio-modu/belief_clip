@@ -23,7 +23,10 @@ const LOOK = Object.assign({
 }, CFG.look||{});
 const PACE = Object.assign({intro:6, turn:5, ending:14.4}, CFG.pace||{});
 const LH   = LOOK.lineHeight;
-const HEART_ON = (CFG.ending && CFG.ending.kind) !== 'fade';
+const END  = Object.assign({kind:'heart', photo:null, lines:[], zoom:1.75,
+                            lineSize:88, lineY:838}, CFG.ending||{});
+const HEART_ON = END.kind !== 'fade';
+const FIN = END.photo || null;              // 엔딩 단체사진 (없으면 건너뛴다)
 // 찢긴 가장자리는 마스크이므로, 그림자는 그 실루엣을 따르도록 filter 로 준다
 const SHADOW = 'drop-shadow(0 3px 4px rgba(62,44,30,.13)) drop-shadow(0 26px 46px rgba(48,33,22,.20))';
 
@@ -63,7 +66,7 @@ const SCENE_FADE = 2.0;   // 배경이 바뀌는 데 걸리는 시간 (그 사�
 
 let PAGES = [];    // 자동 분할 결과
 let SCHED = [];    // 자동 타임라인
-let INTRO_END = PACE.intro, T_LIFT, T_SHARP, T_HEART, T_SAND, T_BLACK;
+let INTRO_END = PACE.intro, T_LIFT, T_OUT, T_SHARP, T_PHOTO, T_HEART, T_SAND, T_BLACK;
 
 /* ---------------- easing ---------------- */
 const cl=(v,a,b)=>v<a?a:v>b?b:v;
@@ -190,10 +193,18 @@ function buildSchedule(costs) {
     }
   }
   INTRO_END = SCHED[0].write[0];
-  T_LIFT  = DUR - PACE.ending;
+  T_LIFT  = DUR - PACE.ending;     // 연필이 떠나고 편지지가 물러난다
+  T_OUT   = T_LIFT + 1.8;          // 편지지가 완전히 사라지는 시각
   T_SHARP = T_LIFT + 1.0;
-  T_HEART = T_LIFT + 2.5;
-  T_SAND  = T_LIFT + 7.5;
+  if (FIN) {                       // 사진 엔딩: 전체샷 → 아래에서 위로 → 하트
+    T_PHOTO = T_LIFT + 0.8;
+    T_HEART = DUR - 11.5;
+    T_SAND  = DUR - 8.0;
+  } else {
+    T_PHOTO = Infinity;
+    T_HEART = T_LIFT + 2.5;
+    T_SAND  = T_LIFT + 7.5;
+  }
   T_BLACK = DUR - 3.2;
 }
 
@@ -382,7 +393,7 @@ function sheetState(pi, t) {
     blur = p*9;
   }
   if (pi === PAGES.length-1 && t > T_LIFT) {
-    const p = easeIO(inv(t, T_SHARP-0.8, T_HEART+0.2));
+    const p = easeIO(inv(t, T_LIFT+0.2, T_OUT));
     o *= 1-p; s = lerp(s,0.94,p); y = lerp(y,-28,p); blur = Math.max(blur, p*10);
   }
   return {o,x,y,rot,s,blur};
@@ -467,6 +478,58 @@ function drawChars(t) {
   }
 }
 
+
+/* ---------------- 엔딩: 극장 단체사진 ----------------
+   전체샷을 한 번 보여주고, 맨 아랫줄로 들어가 위로 쭉 훑어 올린 뒤,
+   살짝 물러나며 금색 하트로 넘긴다.                                   */
+const finale = gid('finale'), finscrim = gid('finscrim');
+const flEls = [gid('fl1'), gid('fl2')];
+(function buildFinale(){
+  if (!FIN) return;
+  finale.style.backgroundImage = `url('${FIN}')`;
+  flEls.forEach((el, i) => {
+    el.textContent = END.lines[i] || '';
+    el.style.fontSize = (END.lineSize * (i ? 1.12 : 1)).toFixed(0) + 'px';
+    el.style.top = (END.lineY - (i ? 14 : 0)) + 'px';
+  });
+})();
+
+function drawFinale(t) {
+  if (!FIN) return;
+  const o = smooth(inv(t, T_PHOTO, T_PHOTO + 2.0))
+          * (1 - smooth(inv(t, T_HEART - 2.2, T_HEART + 0.6)));
+  finale.style.opacity = o.toFixed(3);
+  if (o < 0.004) { finscrim.style.opacity = '0'; flEls.forEach(e => e.style.opacity = '0'); return; }
+
+  const Z  = END.zoom;
+  const sh = 540 * (Z - 1);          // 그 배율에서 위아래로 움직일 수 있는 거리
+  const A  = T_PHOTO + 3.2;          // 전체샷 유지
+  const B  = A + 3.0;                // 맨 아랫줄까지 들어간다
+  const C  = T_HEART - 4.4;          // 맨 윗줄까지 훑어 올린다
+  let sc, ty, rot;
+  if (t < A)      { const p = inv(t, T_PHOTO, A);  sc = lerp(1.03, 1.07, p); ty = 0; rot = 0; }
+  else if (t < B) { const p = easeIO(inv(t, A, B)); sc = lerp(1.07, Z, p); ty = lerp(0, -sh, p); rot = lerp(0, -0.9, p); }
+  else if (t < C) { const p = smooth(inv(t, B, C)); sc = Z;                 ty = lerp(-sh, sh, p); rot = lerp(-0.9, 0.9, p); }
+  else            { const p = easeIO(inv(t, C, T_HEART)); sc = lerp(Z, 1.10, p); ty = lerp(sh, 0, p); rot = lerp(0.9, 0, p); }
+  finale.style.transform =
+    `translate3d(0,${ty.toFixed(1)}px,0) scale(${sc.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+
+  const sIn = smooth(inv(t, T_PHOTO + 5.4, T_PHOTO + 7.0));
+  finscrim.style.opacity = (sIn * o).toFixed(3);
+
+  // 자막 두 줄
+  const win = [
+    [T_PHOTO + 6.4, T_PHOTO + 8.0, C - 2.4, C - 1.2],
+    [C - 0.4, C + 0.9, T_HEART - 0.8, T_HEART + 0.3],
+  ];
+  flEls.forEach((el, i) => {
+    if (!END.lines[i]) { el.style.opacity = '0'; return; }
+    const w = win[i];
+    const a = smooth(inv(t, w[0], w[1])) * (1 - smooth(inv(t, w[2], w[3])));
+    el.style.opacity = (a * o).toFixed(3);
+    el.style.transform = `translateY(${((1 - smooth(inv(t, w[0], w[1]))) * 26).toFixed(1)}px)`;
+  });
+}
 
 /* ---------------- gold heart -> golden sand ---------------- */
 const fx = document.getElementById('fx'), fxc = fx.getContext('2d');
@@ -562,7 +625,8 @@ function renderAt(t) {
   drawScenes(t);
   warm.style.opacity = '1';
   // the room dims so the gold can carry the last half minute
-  endveil.style.opacity = smooth(inv(t, T_SHARP-0.6, T_HEART-0.2)).toFixed(3);
+  endveil.style.opacity = smooth(inv(t, T_LIFT+0.2, T_LIFT+2.2)).toFixed(3);
+  drawFinale(t);
   if (HEART_ON) drawHeart(t);
 
   for (let pi=0; pi<pageEls.length; pi++) {
