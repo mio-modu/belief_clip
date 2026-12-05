@@ -509,8 +509,11 @@ function drawFinale(t) {
   let sc, ty, rot;
   if (t < A)      { const p = inv(t, T_PHOTO, A);  sc = lerp(1.03, 1.07, p); ty = 0; rot = 0; }
   else if (t < B) { const p = easeIO(inv(t, A, B)); sc = lerp(1.07, Z, p); ty = lerp(0, -sh, p); rot = lerp(0, -0.9, p); }
-  else if (t < C) { const p = smooth(inv(t, B, C)); sc = Z;                 ty = lerp(-sh, sh, p); rot = lerp(-0.9, 0.9, p); }
-  else            { const p = easeIO(inv(t, C, T_HEART)); sc = lerp(Z, 1.10, p); ty = lerp(sh, 0, p); rot = lerp(0.9, 0, p); }
+  else if (t < C) { const p = smooth(inv(t, B, C));
+                    // 훑어 올리는 동안 아주 천천히 더 밀고 들어간다 — 손으로 든 카메라처럼
+                    sc = Z * lerp(1, 1.05, p); ty = lerp(-sh, sh, p) * lerp(1, 1.05, p);
+                    rot = lerp(-0.9, 0.9, easeIO(p)); }
+  else            { const p = easeIO(inv(t, C, T_HEART)); sc = lerp(Z*1.05, 1.10, p); ty = lerp(sh*1.05, 0, p); rot = lerp(0.9, 0, p); }
   finale.style.transform =
     `translate3d(0,${ty.toFixed(1)}px,0) scale(${sc.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
 
