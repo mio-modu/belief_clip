@@ -571,7 +571,17 @@ function renderAt(t) {
   black.style.opacity = smooth(inv(t, T_BLACK, DUR-0.2)).toFixed(3);
 }
 
-function boot() {
+async function boot() {
+  /* 글꼴이 실제로 로드된 뒤에 재야 한다.
+     글꼴을 쓰는 요소가 하나도 없으면 브라우저는 글꼴을 불러오지 않으므로,
+     document.fonts.ready 만 믿으면 대체 글꼴 기준으로 재게 된다.        */
+  await Promise.all([
+    document.fonts.load(`${LOOK.fontSize}px Pen`, '가'),
+    document.fonts.load(`${LOOK.titleSize}px Pen`, '가'),
+    document.fonts.load(`${LOOK.signSize}px Brush`, '가'),
+  ]);
+  await document.fonts.ready;
+
   autoPaginate();     // 글 분량에 맞춰 페이지를 나누고
   buildPages();       // 편지지를 만들고
   measure();          // 베이스라인을 재서 타임라인을 짜고
@@ -584,4 +594,4 @@ function boot() {
   renderAt(0);
 }
 window.renderAt = renderAt;
-document.fonts.ready.then(()=>setTimeout(boot,60));
+setTimeout(boot, 30);
