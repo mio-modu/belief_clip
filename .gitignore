@@ -1,9 +1,14 @@
-# generated video + intermediate frames
-*.mp4
-*.m4a
+# 만들어진 결과물과 중간 산물
+out/
+preview/
 frames_out/
-# personal source photographs and the plates derived from them
-src/scene/assets/
-assets/
+*.mp4
 pcm.raw
+
+# 글꼴과 개인 자료 (저작권·개인정보)
 *.ttf
+*.otf
+src/scene/assets/*.jpg
+src/scene/assets/*.png
+src/scene/assets/*.m4a
+src/scene/assets/*.mp3
