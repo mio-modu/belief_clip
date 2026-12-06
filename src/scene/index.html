@@ -15,9 +15,11 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
   background:radial-gradient(78% 72% at 50% 50%, #2a1d10 0%, #170f07 58%, #080502 100%)}
 #fx{position:absolute;inset:0;pointer-events:none;z-index:60}
 /* ---------- 엔딩: 극장 단체사진 ---------- */
-#finale{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:55;
-  background-size:cover;background-position:center;transform-origin:50% 50%;
-  will-change:transform,opacity}
+#finalebg{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:54;
+  background-size:cover;background-position:center}
+#finale{position:absolute;left:0;width:1920px;top:50%;opacity:0;pointer-events:none;z-index:55;
+  background-size:100% 100%;background-repeat:no-repeat;transform-origin:50% 50%;
+  box-shadow:0 14px 64px rgba(0,0,0,.62);will-change:transform,opacity}
 #finscrim{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:56;
   background:linear-gradient(180deg, rgba(12,7,2,.36) 0%, rgba(12,7,2,0) 24%,
              rgba(12,7,2,0) 44%, rgba(10,6,1,.50) 72%, rgba(8,4,1,.84) 100%)}
@@ -96,6 +98,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
   <div id="warm"></div>
   <div id="grain"></div>
   <div id="dust"></div>
+  <div id="finalebg"></div>
   <div id="finale"></div>
   <div id="finscrim"></div>
   <div id="fintext"><div class="fl" id="fl1"></div><div class="fl" id="fl2"></div></div>

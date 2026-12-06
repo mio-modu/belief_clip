@@ -23,8 +23,9 @@ const LOOK = Object.assign({
 }, CFG.look||{});
 const PACE = Object.assign({intro:6, turn:5, ending:14.4}, CFG.pace||{});
 const LH   = LOOK.lineHeight;
-const END  = Object.assign({kind:'heart', photo:null, lines:[], zoom:1.75,
-                            lineSize:88, lineY:838}, CFG.ending||{});
+const END  = Object.assign({kind:'heart', photo:null, photoBg:null, photoAspect:0.5625,
+                            lines:[], zoom:1.10, lineSize:98, lineY:856,
+                            sway:38, swaySecs:6.0}, CFG.ending||{});
 const HEART_ON = END.kind !== 'fade';
 const FIN = END.photo || null;              // 엔딩 단체사진 (없으면 건너뛴다)
 // 찢긴 가장자리는 마스크이므로, 그림자는 그 실루엣을 따르도록 filter 로 준다
@@ -482,54 +483,78 @@ function drawChars(t) {
 /* ---------------- 엔딩: 극장 단체사진 ----------------
    전체샷을 한 번 보여주고, 맨 아랫줄로 들어가 위로 쭉 훑어 올린 뒤,
    살짝 물러나며 금색 하트로 넘긴다.                                   */
-const finale = gid('finale'), finscrim = gid('finscrim');
+const finale = gid('finale'), finalebg = gid('finalebg'), finscrim = gid('finscrim');
 const flEls = [gid('fl1'), gid('fl2')];
+let FH = 1080, FTRAV = 0, FFULL = 1;          // 사진 높이 / 위아래 여유 / 전체가 들어가는 배율
 (function buildFinale(){
   if (!FIN) return;
+  FH = Math.round(1920 * END.photoAspect);     // 폭을 화면에 맞췄을 때의 높이
   finale.style.backgroundImage = `url('${FIN}')`;
+  finale.style.height = FH + 'px';
+  finale.style.marginTop = (-FH / 2) + 'px';
+  if (END.photoBg) finalebg.style.backgroundImage = `url('${END.photoBg}')`;
+  FFULL = Math.min(1, 1080 / FH);              // 세로사진이면 1보다 작다
   flEls.forEach((el, i) => {
     el.textContent = END.lines[i] || '';
     el.style.fontSize = (END.lineSize * (i ? 1.12 : 1)).toFixed(0) + 'px';
     el.style.top = (END.lineY - (i ? 14 : 0)) + 'px';
   });
 })();
+const trav = s => Math.max(0, FH * s / 2 - 540);   // 그 배율에서 위아래로 갈 수 있는 거리
 
 function drawFinale(t) {
   if (!FIN) return;
-  const o = smooth(inv(t, T_PHOTO, T_PHOTO + 2.0))
-          * (1 - smooth(inv(t, T_HEART - 2.2, T_HEART + 0.6)));
+  const A = T_PHOTO + END.swaySecs;      // 전체를 보여주며 동그랗게 흔들린다
+  const B = A + 3.0;                     // 맨 아랫줄로 들어간다
+  const C = T_HEART - 11.2;              // 위로 쭉 훑어 올린다
+  const D = C + 5.6;                     // 그대로 우주까지 솟아오른다
+  const Z = END.zoom, tz = trav(Z);
+
+  const fadeIn = smooth(inv(t, T_PHOTO, T_PHOTO + 2.0));
+  let o = fadeIn;
+  if (t > C) o *= 1 - smooth(inv(t, C + 2.2, D));          // 날아오르며 사라진다
   finale.style.opacity = o.toFixed(3);
+  finalebg.style.opacity = (fadeIn * (1 - smooth(inv(t, C + 1.6, D - 0.8))) * 0.95).toFixed(3);
   if (o < 0.004) { finscrim.style.opacity = '0'; flEls.forEach(e => e.style.opacity = '0'); return; }
 
-  const Z  = END.zoom;
-  const sh = 540 * (Z - 1);          // 그 배율에서 위아래로 움직일 수 있는 거리
-  const A  = T_PHOTO + 3.2;          // 전체샷 유지
-  const B  = A + 3.0;                // 맨 아랫줄까지 들어간다
-  const C  = T_HEART - 4.4;          // 맨 윗줄까지 훑어 올린다
-  let sc, ty, rot;
-  if (t < A)      { const p = inv(t, T_PHOTO, A);  sc = lerp(1.03, 1.07, p); ty = 0; rot = 0; }
-  else if (t < B) { const p = easeIO(inv(t, A, B)); sc = lerp(1.07, Z, p); ty = lerp(0, -sh, p); rot = lerp(0, -0.9, p); }
-  else if (t < C) { const p = smooth(inv(t, B, C));
-                    // 훑어 올리는 동안 아주 천천히 더 밀고 들어간다 — 손으로 든 카메라처럼
-                    sc = Z * lerp(1, 1.05, p); ty = lerp(-sh, sh, p) * lerp(1, 1.05, p);
-                    rot = lerp(-0.9, 0.9, easeIO(p)); }
-  else            { const p = easeIO(inv(t, C, T_HEART)); sc = lerp(Z*1.05, 1.10, p); ty = lerp(sh*1.05, 0, p); rot = lerp(0.9, 0, p); }
+  let sc, tx = 0, ty = 0, rot = 0;
+  if (t < A) {
+    // 전체샷 — 아주 느리게 원을 그리며 떠 있다
+    const ang = inv(t, T_PHOTO, A) * Math.PI * 2;
+    const w = smooth(inv(t, T_PHOTO, T_PHOTO + 1.3)) * (1 - smooth(inv(t, A - 1.3, A)));
+    const r = END.sway;
+    sc  = FFULL * lerp(1.02, 1.12, inv(t, T_PHOTO, A));
+    tx  = Math.sin(ang) * r * w;
+    ty  = -(1 - Math.cos(ang)) * r * w;
+    rot = Math.sin(ang) * 1.25 * w;
+  } else if (t < B) {
+    const p = easeIO(inv(t, A, B));
+    sc = lerp(FFULL * 1.12, Z, p); ty = lerp(0, -tz, p); rot = lerp(0, -0.8, p);
+  } else if (t < C) {
+    const p = smooth(inv(t, B, C)), g = lerp(1, 1.05, p);
+    sc = Z * g; ty = lerp(-tz, tz, p) * g; rot = lerp(-0.8, 0.8, easeIO(p));
+  } else {
+    // 우주로 — 점점 빨라지며 위로 빠져나간다 (화면에서는 사진이 아래로 흐른다)
+    const p = easeIn(inv(t, C, D));
+    sc  = lerp(Z * 1.05, Z * 0.62, p);
+    ty  = tz * 1.05 + p * 3400;
+    rot = lerp(0.8, 2.6, p);
+  }
   finale.style.transform =
-    `translate3d(0,${ty.toFixed(1)}px,0) scale(${sc.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+    `translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) scale(${sc.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
 
-  const sIn = smooth(inv(t, T_PHOTO + 5.4, T_PHOTO + 7.0));
+  const sIn = smooth(inv(t, A + 1.2, A + 2.8)) * (1 - smooth(inv(t, C, C + 1.2)));
   finscrim.style.opacity = (sIn * o).toFixed(3);
 
-  // 자막 두 줄
   const win = [
-    [T_PHOTO + 6.4, T_PHOTO + 8.0, C - 2.4, C - 1.2],
-    [C - 0.4, C + 0.9, T_HEART - 0.8, T_HEART + 0.3],
+    [A + 1.8, A + 3.4, C - 4.2, C - 3.0],
+    [C - 2.6, C - 1.3, C + 1.4, C + 2.4],
   ];
   flEls.forEach((el, i) => {
     if (!END.lines[i]) { el.style.opacity = '0'; return; }
     const w = win[i];
     const a = smooth(inv(t, w[0], w[1])) * (1 - smooth(inv(t, w[2], w[3])));
-    el.style.opacity = (a * o).toFixed(3);
+    el.style.opacity = (a * Math.min(1, o * 1.6)).toFixed(3);
     el.style.transform = `translateY(${((1 - smooth(inv(t, w[0], w[1]))) * 26).toFixed(1)}px)`;
   });
 }
@@ -571,10 +596,53 @@ const SP = document.createElement('canvas'); SP.width = SP.height = 64;
   g.addColorStop(1,   'rgba(190,130,30,0)');
   const c = SP.getContext('2d'); c.fillStyle = g; c.fillRect(0,0,64,64); })();
 
-function drawHeart(t) {
-  if (t < T_HEART - 2.6 || t > DUR) { if (fx.dataset.on === '1'){ fxc.clearRect(0,0,W,H); fx.dataset.on='0'; } return; }
+/* ---------------- 우주로 오르는 동안 흐르는 별 ---------------- */
+const NSTAR = 460, STARS = [];
+(function buildStars(){
+  for (let i = 0; i < NSTAR; i++) {
+    const d = Math.pow(rnd(i*3.3), 1.6);          // 0=가까이(빠르고 큼) 1=멀리
+    STARS.push({ x: rnd(i*5.1)*(W+120)-60, y0: rnd(i*7.7)*(H+400),
+                 v: lerp(760, 110, d), r: lerp(4.2, 1.0, d),
+                 a: lerp(1.00, 0.46, d), ph: rnd(i*11.1)*6.28 });
+  }
+})();
+function drawStars(t) {
+  if (!FIN) return;
+  const C = T_HEART - 11.2;
+  const a0 = smooth(inv(t, C + 1.4, C + 3.2)) * (1 - smooth(inv(t, T_HEART - 1.6, T_HEART + 0.4)));
+  if (a0 <= 0.004) return;
+  const u = t - C;
+  fxc.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < NSTAR; i++) {
+    const p = STARS[i];
+    const y = ((p.y0 + u * p.v) % (H + 400)) - 200;      // 아래로 흐른다 = 위로 오른다
+    const tw = 0.72 + 0.28 * Math.sin(t * 3.1 + p.ph);
+    const d = p.r * 2.9;
+    fxc.globalAlpha = cl(p.a * a0 * tw, 0, 1);
+    fxc.drawImage(SP, p.x - d, y - d, d * 2, d * 2);
+    // 빠른 별은 살짝 늘어진다
+    if (p.v > 330) {
+      fxc.globalAlpha = cl(p.a * a0 * tw * 0.52, 0, 1);
+      fxc.drawImage(SP, p.x - d*0.52, y - d - p.r*13, d * 1.04, p.r * 16);
+    }
+  }
+  fxc.globalAlpha = 1;
+  fxc.globalCompositeOperation = 'source-over';
+}
+
+/* 별과 하트가 같은 캔버스를 쓰므로 지우기는 한 번만 */
+function drawFx(t) {
+  const starC = FIN ? T_HEART - 11.2 : Infinity;
+  const live = (t >= starC + 1.0 && t <= T_HEART + 0.6) || (t >= T_HEART - 2.6 && t <= DUR);
+  if (!live) { if (fx.dataset.on === '1'){ fxc.clearRect(0,0,W,H); fx.dataset.on='0'; } return; }
   fx.dataset.on = '1';
   fxc.clearRect(0, 0, W, H);
+  drawStars(t);
+  if (HEART_ON) drawHeart(t);
+}
+
+function drawHeart(t) {
+  if (t < T_HEART - 2.6 || t > DUR) return;
 
   const gather = smooth(inv(t, T_HEART - 2.6, T_HEART + 0.9));   // heart draws itself in
   const fade   = 1 - smooth(inv(t, T_BLACK - 0.6, T_BLACK + 2.2));
@@ -630,7 +698,7 @@ function renderAt(t) {
   // the room dims so the gold can carry the last half minute
   endveil.style.opacity = smooth(inv(t, T_LIFT+0.2, T_LIFT+2.2)).toFixed(3);
   drawFinale(t);
-  if (HEART_ON) drawHeart(t);
+  drawFx(t);
 
   for (let pi=0; pi<pageEls.length; pi++) {
     const st = sheetState(pi,t), el = pageEls[pi];
