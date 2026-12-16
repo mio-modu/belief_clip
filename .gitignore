@@ -12,3 +12,12 @@ src/scene/assets/*.jpg
 src/scene/assets/*.png
 src/scene/assets/*.m4a
 src/scene/assets/*.mp3
+
+# 생일 영상 소재 (가족 사진은 절대 커밋하지 않는다)
+src/birthday/assets/*.jpg
+src/birthday/assets/*.jpeg
+src/birthday/assets/*.png
+src/birthday/assets/*.heic
+src/birthday/assets/*.m4a
+src/birthday/assets/*.mp3
+photos/
