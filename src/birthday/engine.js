@@ -294,57 +294,266 @@ function measure() {
   });
 }
 
-/* ---------------- 오른쪽 사진 기둥 ---------------- */
+/* ---------------- 오른쪽 사진 기둥 — 영화적 숏 시스템 ----------------
+   한 장 한 장을 "숏(shot)"으로 본다. 숏마다
+     · 카메라 무브(밀고/빼고/패닝/틸트/안착/흔들림)
+     · 들어오는 방법(디졸브/와이프/슬라이드/러프포커스/플래시컷/드롭인)
+     · 색감(편지 내용의 흐름에 따라 따뜻하게·차분하게·밝게)
+     · 빛 스침(라이트 리크)
+   을 각각 다르게 준다. 같은 무브가 연달아 오지 않게 고른다.
+   값은 전부 t 의 순수 함수 — 몇 번을 렌더해도 같은 그림이 나온다.
+   ------------------------------------------------------------------ */
 const SRCS = CFG.photos && CFG.photos.length ? CFG.photos : [];
-const phEls = [], bdEls = [], PKB = [];
+const phEls = [], bdEls = [], SHOT = [];
+
+/* 카메라 무브 표 — [이름, 시작배율, 끝배율, x0,x1, y0,y1, 회전0,회전1, 이징] */
+const MOVES = [
+  ['pushIn',     1.00, 1.15,   0,   0,   6,  -8,   0,    0,   'io' ],
+  ['pushCreep',  1.03, 1.10,  -5,   5,   0,   0,   0,    0,   'lin'],
+  ['pullOut',    1.20, 1.02,   0,   0,  -6,   6,   0,    0,   'out'],
+  ['pullWide',   1.36, 1.04,   7,  -5,  10,  -8,   0.6,  0,   'out'],
+  ['panRight',   1.13, 1.13, -32,  28,   0,   0,   0,    0,   'io' ],
+  ['panLeft',    1.13, 1.13,  32, -28,   0,   0,   0,    0,   'io' ],
+  ['tiltUp',     1.17, 1.17,   0,   0,  36, -32,   0,    0,   'io' ],
+  ['tiltDown',   1.17, 1.17,   0,   0, -32,  36,   0,    0,   'io' ],
+  ['driftNE',    1.06, 1.18, -20,  16,  18, -16,   0,    0,   'io' ],
+  ['driftSW',    1.18, 1.06,  18, -16, -16,  18,   0,    0,   'io' ],
+  ['settle',     1.24, 1.05,  10,   0, -12,   0,   1.7,  0,   'out'],
+  ['sway',       1.05, 1.14,  12, -12,  -7,   7,  -1.0,  0.4, 'io' ],
+];
+/* 레터박스(가로 사진을 세로 칸에 통째로 보일 때) 전용 — 아주 얌전하게 */
+const LB_MOVES = [
+  ['lbIn',    1.000, 1.062,   0,   0,   0,   0,  0, 0, 'io'],
+  ['lbOut',   1.062, 1.000,   0,   0,   0,   0,  0, 0, 'io'],
+  ['lbSlide', 1.020, 1.052,  -7,   7,   0,   0,  0, 0, 'io'],
+  ['lbRise',  1.030, 1.030,   0,   0,  10, -10,  0, 0, 'io'],
+];
+/* 들어오는 방법 — dur: 전환에 쓰는 시간, cover: 앞 장을 덮으며 들어오는가 */
+const ENTRIES = {
+  dissolve : { dur: 1.30, cover: false },
+  wipeUp   : { dur: 0.95, cover: true  },
+  wipeDown : { dur: 0.95, cover: true  },
+  wipeLeft : { dur: 0.90, cover: true  },
+  slideUp  : { dur: 0.80, cover: true  },
+  slideOver: { dur: 0.75, cover: true  },
+  focusIn  : { dur: 1.15, cover: false },
+  dropIn   : { dur: 0.70, cover: false },
+  flashCut : { dur: 0.26, cover: false },
+};
+const E_SOFT = ['dissolve','focusIn','dissolve','dropIn','focusIn'];
+const E_MOVE = ['wipeUp','slideUp','wipeLeft','slideOver','wipeDown'];
+const E_SNAP = ['flashCut','dropIn','slideOver'];
+
+/* 편지가 흘러가는 결에 맞춘 색감·속도 */
+function moodAt(f) {
+  if (f < 0.22) return { key:'warm',   sepia:0.15, sat:0.92, bri:1.05, con:0.97, spd:0.82, lk:0.60 };
+  if (f < 0.50) return { key:'bright', sepia:0.05, sat:1.05, bri:1.02, con:1.00, spd:1.00, lk:0.34 };
+  if (f < 0.68) return { key:'tender', sepia:0.02, sat:0.86, bri:0.95, con:1.03, spd:0.66, lk:0.16 };
+  return               { key:'rise',   sepia:0.00, sat:1.12, bri:1.07, con:1.02, spd:1.18, lk:0.66 };
+}
+const EASE = { io: easeIO, out: easeOut, lin: p => p };
+
 function buildPhotos() {
   const col = gid('photocol'), bd = gid('backdrop');
   const edge = gid('pcedge'), wash = bd.querySelector('.wash');
-  const hold = CFG.photoHold || 7.2, fade = CFG.photoFade || 1.5;
   const span = Math.max(1, VOICE_END);
   const n = SRCS.length;
-  for (let i = 0; i < n; i++) {
-    const ph = document.createElement('div');
-    ph.className = 'ph';
-    const im = document.createElement('div');
-    im.className = 'im';
-    im.style.backgroundImage = `url('${SRCS[i]}')`;
-    ph.appendChild(im);
-    col.insertBefore(ph, edge);
-    phEls.push({ ph, im });
+  if (!n) return;
 
-    const bi = document.createElement('div');
-    bi.className = 'bi';
-    bi.style.backgroundImage = `url('${SRCS[i]}')`;
-    bd.insertBefore(bi, wash);
-    bdEls.push(bi);
+  /* 1) 숏 묶기 — 사진 방향을 보고 정한다.
+     세로 칸에 가로 사진을 꽉 채우면 양옆이 잘려 나가므로
+       · 가로 사진이 연달아 둘이면 위아래로 나란히 놓고 (각 칸이 거의 16:9 가 된다)
+       · 혼자 남은 가로 사진은 통째로 보이고 뒤를 흐린 제 사진으로 채운다 */
+  const AR = CFG.photoAR || [];
+  const wide = i => (AR[i] || 0.75) > 1.22;
+  const groups = [];
+  for (let i = 0; i < n; ) {
+    if (wide(i) && i + 1 < n && wide(i + 1)) { groups.push([i, i + 1]); i += 2; }
+    else { groups.push([i]); i++; }
+  }
 
-    // 한 장이 다음 장에 넘겨줄 때까지 머문다 — 빈 구간이 생기지 않게
-    const step = span / n;
-    const t0 = i === 0 ? 0 : i*step - fade*0.5;
-    const t1 = (i === n-1) ? DUR : (i+1)*step + fade*0.5;
-    const dir = i % 2 ? -1 : 1, inward = i % 2 === 0;
-    PKB.push({ t0, t1,
-      s0: inward ? 1.015 : 1.11, s1: inward ? 1.115 : 1.01,
-      x0: dir*10, x1: -dir*12, y0: dir*8, y1: -dir*10 });
+  /* 2) 머무는 시간 — 똑같이 자르지 않고 숨을 다르게 준다 */
+  const wts = groups.map((g, i) => (g.length > 1 ? 1.45 : 1) * (0.82 + rnd(i * 3.7 + 1) * 0.46)
+                                   * moodAt((i + 0.5) / groups.length).spd);
+  const sum = wts.reduce((a, b) => a + b, 0);
+  const bound = [0];
+  for (let i = 0, a = 0; i < wts.length; i++) { a += wts[i]; bound.push(a / sum * span); }
+
+  /* 3) 숏마다 무브와 등장 방법을 고른다 — 바로 앞 숏과 겹치지 않게 */
+  let lastMove = -1, lastEntry = '';
+  groups.forEach((g, gi) => {
+    const f = (bound[gi] + bound[gi + 1]) / 2 / span;
+    const mood = moodAt(f);
+    /* 등장 방법: 앞부분은 부드럽게, 뒤로 갈수록 과감하게 */
+    const pool = gi === 0 ? ['dissolve']
+               : f < 0.30 ? E_SOFT
+               : f < 0.62 ? E_SOFT.concat(E_MOVE)
+               : f < 0.80 ? E_MOVE.concat(E_SOFT)
+               :            E_MOVE.concat(E_SNAP);
+    let entry = pool[Math.floor(rnd(gi * 9.13 + 4) * pool.length) % pool.length];
+    if (entry === lastEntry) entry = pool[(Math.floor(rnd(gi * 9.13 + 4) * pool.length) + 1) % pool.length];
+    lastEntry = entry;
+
+    g.forEach((pi, k) => {
+      /* 무브 고르기 — 짝 숏은 반대 방향으로 흐르게 해서 대비를 만든다 */
+      const lb = g.length === 1 && wide(pi);
+      let mi, M;
+      if (lb) {
+        mi = Math.floor(rnd(pi * 4.41 + 8) * LB_MOVES.length) % LB_MOVES.length;
+        M = LB_MOVES[mi]; mi = -1 - mi;
+      } else if (g.length > 1) {
+        mi = k === 0 ? 4 : 5; M = MOVES[mi];                   // panRight / panLeft
+      } else {
+        mi = Math.floor(rnd(pi * 5.31 + 2) * MOVES.length) % MOVES.length;
+        if (mi === lastMove) mi = (mi + 1 + Math.floor(rnd(pi * 2.17) * 3)) % MOVES.length;
+        if (f < 0.26 && (mi === 10 || mi === 11)) mi = 0;      // 아기 사진엔 흔들림을 쓰지 않는다
+        M = MOVES[mi];
+      }
+      lastMove = mi;
+
+      const ph = document.createElement('div');
+      ph.className = lb ? 'ph lb' : 'ph';
+      if (lb) {
+        const bg = document.createElement('div');
+        bg.className = 'bg';
+        bg.style.backgroundImage = `url('${SRCS[pi]}')`;
+        ph.appendChild(bg);
+      }
+      if (g.length > 1) {                                      // 위아래로 나눈 칸
+        ph.style.top    = k === 0 ? '0' : '50%';
+        ph.style.height = '50%';
+        if (k === 1) ph.style.borderTop = '3px solid rgba(14,9,4,.85)';
+      }
+      const im = document.createElement('div');
+      im.className = 'im';
+      im.style.backgroundImage = `url('${SRCS[pi]}')`;
+      const lk = document.createElement('div');
+      lk.className = 'lk';
+      ph.appendChild(im); ph.appendChild(lk);
+      col.insertBefore(ph, edge);
+      phEls.push({ ph, im, lk });
+
+      const bi = document.createElement('div');
+      bi.className = 'bi';
+      bi.style.backgroundImage = `url('${SRCS[pi]}')`;
+      bd.insertBefore(bi, wash);
+      bdEls.push(bi);
+
+      const E = ENTRIES[entry];
+      SHOT.push({
+        gi, entry, E, mood, move: M, mname: M[0], lb,
+        tIn : bound[gi],
+        tOut: bound[gi + 1],
+        half: g.length > 1,
+        /* 라이트 리크: 세 숏에 한 번꼴로만, 그리고 밝은 대목에서 더 세게 */
+        sweep: (rnd(pi * 7.77 + 5) < (mood.key === 'tender' ? 0.12 : 0.40)) ? mood.lk : 0,
+        sdir : rnd(pi * 1.93) < 0.5 ? 1 : -1,
+      });
+    });
+  });
+
+  /* 4) 앞뒤 숏이 서로 넘겨받는 구간 — 빈 화면이 생기지 않게 */
+  for (let i = 0; i < SHOT.length; i++) {
+    const s = SHOT[i];
+    const nextSame = SHOT[i + 1] && SHOT[i + 1].gi === s.gi;
+    const nx = SHOT.find((q, j) => j > i && q.gi > s.gi);
+    s.fin  = s.E.dur;
+    s.t0   = s.gi === 0 ? 0 : s.tIn - (s.E.cover ? 0 : s.fin * 0.55);
+    if (!nx) { s.t1 = DUR; s.fout = 1.4; }
+    else if (nx.E.cover) { s.t1 = nx.tIn + nx.E.dur + 0.06; s.fout = 0.10; }
+    else { s.fout = nx.E.dur; s.t1 = nx.tIn + nx.E.dur * 0.45; }
+    s.last = !nx && !nextSame;
   }
 }
+
+/* 한 장의 지금 상태 */
+function shotStyle(s, t) {
+  const inP  = inv(t, s.t0, s.t0 + s.fin);
+  const outP = s.t1 >= DUR ? 0 : inv(t, s.t1 - s.fout, s.t1);
+  let o = 1, mask = '', ty = 0, sc = 1, blur = 0;
+  /* 와이프는 칼로 자르지 않는다 — 가장자리에 10% 폭의 번짐을 둔다 */
+  const FEA = 10;
+  const wipe = (dir, p) => {
+    const e = easeIO(p) * (100 + FEA*2) - FEA;
+    return `linear-gradient(to ${dir}, #000 ${e.toFixed(2)}%, rgba(0,0,0,0) ${(e+FEA).toFixed(2)}%)`;
+  };
+
+  switch (s.entry) {
+    case 'wipeUp':    o = inP > 0 ? 1 : 0; mask = wipe('top', inP); break;
+    case 'wipeDown':  o = inP > 0 ? 1 : 0; mask = wipe('bottom', inP); break;
+    case 'wipeLeft':  o = inP > 0 ? 1 : 0; mask = wipe('left', inP); break;
+    case 'slideUp':   o = inP > 0 ? 1 : 0; ty = (1 - easeOut(inP)) * 1080 * (s.half ? 0.5 : 1); break;
+    case 'slideOver': o = inP > 0 ? 1 : 0; ty = (1 - easeIO(inP)) * -1080 * (s.half ? 0.5 : 1); break;
+    case 'focusIn':   o = smooth(inP); blur = (1 - easeOut(inP)) * 17; break;
+    case 'dropIn':    o = smooth(Math.min(1, inP * 1.7)); sc = 1 + (1 - easeOut(inP)) * 0.055; break;
+    case 'flashCut':  o = inP > 0.22 ? 1 : inP / 0.22; break;
+    default:          o = smooth(inP);
+  }
+  if (outP > 0) { const f = 1 - smooth(outP); o *= f; if (s.entry === 'focusIn') blur += outP * 5; }
+
+  /* 카메라 무브 */
+  const M = s.move, ez = EASE[M[9]] || easeIO;
+  const p = ez(cl((t - s.tIn) / Math.max(s.tOut - s.tIn, 0.5), -0.25, 1.25));
+  const x = lerp(M[3], M[4], p), y = lerp(M[5], M[6], p);
+  const z = lerp(M[1], M[2], p), r = lerp(M[7], M[8], p);
+
+  /* 색감 — 숏 안에서도 아주 조금 흘러간다 */
+  const md = s.mood, q = cl((t - s.tIn) / Math.max(s.tOut - s.tIn, 0.5), 0, 1);
+  const bri = md.bri * lerp(0.975, 1.03, q);
+  const sat = md.sat * lerp(0.97, 1.03, q);
+
+  /* 빛 스침 */
+  let lo = 0, lx = 0;
+  if (s.sweep > 0) {
+    const w = cl((t - s.tIn) / Math.max(s.tOut - s.tIn, 0.5), 0, 1);
+    lo = s.sweep * Math.sin(Math.PI * w) * 0.9;
+    lx = lerp(-62, 62, w) * s.sdir;
+  }
+  return { o, mask, ty, sc, blur, x, y, z, r, bri, sat, con: md.con, sepia: md.sepia, lo, lx };
+}
+
 function drawPhotos(t) {
-  const fade = CFG.photoFade || 1.5;
+  let flash = 0;
   for (let i = 0; i < phEls.length; i++) {
-    const k = PKB[i];
-    let o = smooth(inv(t, k.t0, k.t0 + fade));
-    if (i < phEls.length-1) o *= 1 - smooth(inv(t, k.t1 - fade, k.t1));
-    const vis = o > 0.004;
-    phEls[i].ph.style.opacity = o.toFixed(3);
-    phEls[i].ph.style.visibility = vis ? 'visible' : 'hidden';
-    bdEls[i].style.opacity = (o*0.95).toFixed(3);
+    const s = SHOT[i];
+    if (t < s.t0 - 0.05 || t > s.t1 + 0.05) {
+      if (phEls[i].ph.style.visibility !== 'hidden') {
+        phEls[i].ph.style.visibility = 'hidden';
+        bdEls[i].style.visibility = 'hidden';
+      }
+      continue;
+    }
+    const st = shotStyle(s, t);
+    const vis = st.o > 0.004;
+    const e = phEls[i];
+    e.ph.style.visibility = vis ? 'visible' : 'hidden';
     bdEls[i].style.visibility = vis ? 'visible' : 'hidden';
     if (!vis) continue;
-    const p = cl((t - k.t0) / Math.max(k.t1 - k.t0, 6), 0, 1.25);
-    phEls[i].im.style.transform =
-      `translate3d(${lerp(k.x0,k.x1,p).toFixed(1)}px,${lerp(k.y0,k.y1,p).toFixed(1)}px,0) scale(${lerp(k.s0,k.s1,p).toFixed(4)})`;
+
+    e.ph.style.opacity = st.o.toFixed(3);
+    if (st.mask) { e.ph.style.webkitMaskImage = st.mask; e.ph.style.maskImage = st.mask; }
+    else if (e._hadMask) { e.ph.style.webkitMaskImage = 'none'; e.ph.style.maskImage = 'none'; }
+    e._hadMask = !!st.mask;
+    e.ph.style.transform = (st.ty || st.sc !== 1)
+      ? `translate3d(0,${st.ty.toFixed(1)}px,0) scale(${st.sc.toFixed(4)})` : 'none';
+    e.im.style.transform =
+      `translate3d(${st.x.toFixed(1)}px,${st.y.toFixed(1)}px,0) scale(${st.z.toFixed(4)})` +
+      (st.r ? ` rotate(${st.r.toFixed(2)}deg)` : '');
+    e.im.style.filter =
+      `brightness(${st.bri.toFixed(3)}) saturate(${st.sat.toFixed(3)}) contrast(${st.con.toFixed(3)})` +
+      (st.sepia > 0.005 ? ` sepia(${st.sepia.toFixed(3)})` : '') +
+      (st.blur > 0.06 ? ` blur(${st.blur.toFixed(2)}px)` : '');
+    e.lk.style.opacity = st.lo > 0.004 ? st.lo.toFixed(3) : '0';
+    if (st.lo > 0.004) e.lk.style.transform = `translate3d(${st.lx.toFixed(1)}%,0,0)`;
+    bdEls[i].style.opacity = (st.o * 0.95).toFixed(3);
+
+    if (s.entry === 'flashCut') flash = Math.max(flash, (1 - inv(t, s.t0, s.t0 + 0.34)) * 0.5 * inv(t, s.t0 - 0.06, s.t0));
   }
+  gid('pcflash').style.opacity = flash.toFixed(3);
+  /* 필름 그레인 — 프레임마다 자리를 조금씩 옮겨 입자가 살아 있게 */
+  const fr = Math.floor(t * 30);
+  gid('pcgrain').style.backgroundPosition =
+    `${(rnd(fr * 1.7 + 1) * 180 | 0)}px ${(rnd(fr * 2.9 + 7) * 180 | 0)}px`;
 }
 
 /* 사진 칸은 평소엔 오른쪽에 있다가, 편지가 끝나면 화면 전체로 열린다 */
@@ -482,11 +691,18 @@ const flEls = [gid('fl1'), gid('fl2')];
 })();
 
 /* 몽타주: 사진이 빠르게 지나가다 마지막 한 장에서 멈춘다 */
+const MONT_CUT = [];
 function montage(t) {
   const n = phEls.length;
   if (!n || t < T_MONT) return null;
   const span = T_HEART - 1.0 - T_MONT;
   if (span <= 0) return null;
+  if (!MONT_CUT.length) {            // 컷이 바뀌는 시각을 미리 적어 둔다
+    for (let i = 0; i < n; i++) {
+      const q = i / n;
+      MONT_CUT.push(T_MONT + span * (1 - Math.pow(1 - q, 1/3)));
+    }
+  }
   const p = cl((t - T_MONT)/span, 0, 1);
   // 처음엔 빠르게, 끝으로 갈수록 느리게 (easeOut 누적)
   const prog = easeOut(p) * n;
@@ -499,15 +715,29 @@ function drawEnding(t) {
   const mi = montage(t);
   if (mi != null) {
     const fadeOut = 1 - smooth(inv(t, T_HEART-3.0, T_HEART-0.6));
+    /* 몽타주 동안은 반쪽 칸·와이프를 모두 풀고 화면 전체를 쓴다 */
     for (let i = 0; i < phEls.length; i++) {
       const on = (i === mi) ? 1 : 0;
-      phEls[i].ph.style.opacity = (on*fadeOut).toFixed(3);
-      phEls[i].ph.style.visibility = on*fadeOut > 0.004 ? 'visible' : 'hidden';
-      if (on) {
-        const u = (t - T_MONT) * 0.06;
-        phEls[i].im.style.transform = `translate3d(0,0,0) scale(${(1.02 + u*0.05).toFixed(4)})`;
-      }
+      const e = phEls[i];
+      e.ph.style.opacity = (on*fadeOut).toFixed(3);
+      e.ph.style.visibility = on*fadeOut > 0.004 ? 'visible' : 'hidden';
+      bdEls[i].style.visibility = 'hidden';
+      e.lk.style.opacity = '0';
+      if (!on) continue;
+      e.ph.style.top = '0'; e.ph.style.height = '100%';
+      e.ph.style.webkitMaskImage = 'none'; e.ph.style.maskImage = 'none';
+      e.ph.style.borderTop = 'none';
+      /* 컷마다 들어오는 순간 살짝 튀었다가 가라앉는다 — 필름 몽타주의 호흡 */
+      const cutIn = inv(t, MONT_CUT[i] || T_MONT, (MONT_CUT[i] || T_MONT) + 0.45);
+      e.ph.style.transform = `scale(${(1 + (1-easeOut(cutIn))*0.045).toFixed(4)})`;
+      const u = (t - (MONT_CUT[i] || T_MONT));
+      const dir = i % 2 ? -1 : 1;
+      e.im.style.transform =
+        `translate3d(${(dir*u*2.4).toFixed(1)}px,${(-u*1.8).toFixed(1)}px,0) scale(${(1.05 + u*0.035).toFixed(4)})`;
+      e.im.style.filter = `brightness(${(1.04 + (1-easeOut(cutIn))*0.22).toFixed(3)}) saturate(1.1) contrast(1.02)`;
     }
+    gid('pcflash').style.opacity = (0.34 * (1 - inv(t, MONT_CUT[mi] || T_MONT, (MONT_CUT[mi] || T_MONT) + 0.30))).toFixed(3);
+    gid('pcgrain').style.opacity = '0.04';
   }
 
   const win = [[T_HEART-1.2, T_HEART+0.6, DUR-4.4, DUR-3.0],
@@ -641,6 +871,11 @@ async function boot() {
     t:[+p.t0.toFixed(2), +p.t1.toFixed(2)], gapBefore:+(p.gapBefore||0).toFixed(2),
   }));
   window.__PAGES = PAGES;
+  window.__shots = SHOT.map((s,i) => ({
+    i, gi:s.gi, half:s.half, lb:s.lb, entry:s.entry, move:s.mname, mood:s.mood.key,
+    t:[+s.t0.toFixed(2), +s.t1.toFixed(2)], hold:+(s.tOut-s.tIn).toFixed(2),
+    sweep:+s.sweep.toFixed(2),
+  }));
   window.__ready = true;
   renderAt(0);
 }

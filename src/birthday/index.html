@@ -10,9 +10,24 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
 /* ---------- 오른쪽: 사진 기둥 ---------- */
 #photocol{position:absolute;top:0;height:1080px;overflow:hidden;z-index:20;
   left:var(--pcL,1000px);width:var(--pcW,920px)}
-#photocol .ph{position:absolute;inset:0;overflow:hidden;will-change:opacity}
+#photocol .ph{position:absolute;left:0;width:100%;top:0;height:100%;overflow:hidden;
+  will-change:opacity,transform,clip-path}
+#photocol .ph .bg{position:absolute;inset:-14%;background-size:cover;background-position:center;
+  filter:blur(40px) saturate(.72) brightness(.46);display:none}
+#photocol .ph.lb .bg{display:block}
+#photocol .ph.lb .im{inset:0;background-size:contain;background-repeat:no-repeat}
+#photocol .ph .lk{position:absolute;inset:-20%;pointer-events:none;z-index:2;opacity:0;
+  background:linear-gradient(104deg, rgba(255,235,190,0) 36%, rgba(255,228,168,.46) 48%,
+    rgba(255,246,222,.72) 52%, rgba(255,228,168,.40) 56%, rgba(255,235,190,0) 68%);
+  mix-blend-mode:screen;will-change:transform,opacity}
 #photocol .ph .im{position:absolute;inset:-7%;background-size:cover;background-position:center;
   will-change:transform}
+#pcflash{position:absolute;inset:0;pointer-events:none;z-index:4;opacity:0;
+  background:radial-gradient(120% 100% at 50% 46%, rgba(255,248,232,.92) 0%, rgba(255,236,206,.55) 60%, rgba(255,230,200,0) 100%);
+  mix-blend-mode:screen}
+#pcgrain{position:absolute;inset:-40px;pointer-events:none;z-index:5;opacity:.05;
+  mix-blend-mode:overlay;background-repeat:repeat;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/></filter><rect width='180' height='180' filter='url(%23n)' opacity='0.55'/></svg>")}
 #pcedge{position:absolute;inset:0;pointer-events:none;z-index:3;
   background:linear-gradient(90deg, rgba(18,11,5,.62) 0%, rgba(18,11,5,.10) 5%, rgba(18,11,5,0) 11%),
              radial-gradient(90% 82% at 50% 48%, rgba(0,0,0,0) 46%, rgba(16,10,4,.42) 100%)}
@@ -92,7 +107,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
 <body>
 <div id="stage">
   <div id="backdrop"><div class="wash"></div></div>
-  <div id="photocol"><div id="pcedge"></div></div>
+  <div id="photocol"><div id="pcedge"></div><div id="pcflash"></div><div id="pcgrain"></div></div>
   <div id="warm"></div>
   <div id="dust"></div>
   <div id="sheetwrap"></div>

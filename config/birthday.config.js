@@ -55,8 +55,18 @@ window.LETTER = {
   pace: { intro: 1.8, ending: 31.7 },
 
   /* 오른쪽 사진 기둥 — pick.py 가 고른 사진을 시간순으로 넣습니다 */
-  photos: ['assets/p01.jpg','assets/p02.jpg','assets/p03.jpg','assets/p04.jpg',
-            'assets/p05.jpg','assets/p06.jpg','assets/p07.jpg','assets/p08.jpg','assets/p09.jpg'],
+  photoAR: [0.562, 0.562, 0.562, 0.562, 0.562, 0.562, 2.163, 2.163, 2.163],
+  photos: [
+    'assets/p01.jpg',
+    'assets/p02.jpg',
+    'assets/p03.jpg',
+    'assets/p04.jpg',
+    'assets/p05.jpg',
+    'assets/p06.jpg',
+    'assets/p07.jpg',
+    'assets/p08.jpg',
+    'assets/p09.jpg',
+  ],
   photoHold: 7.2,
   photoFade: 1.5,
 
