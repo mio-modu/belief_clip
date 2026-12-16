@@ -236,6 +236,58 @@ def phash(path, n=8):
     return (d > np.median(d)).flatten()
 
 
+def load_refs(refdir):
+    """기준사진 폴더에서 '가장 큰 얼굴'의 특징을 뽑는다 (사진당 한 명)."""
+    from insightface.app import FaceAnalysis
+    app = FaceAnalysis(name='buffalo_l', providers=['CPUExecutionProvider'])
+    app.prepare(ctx_id=-1, det_size=(640, 640))
+    embs, used = [], []
+    for p in listing(refdir):
+        try: rgb, _, _ = load_rgb(p)
+        except Exception: continue
+        fs = app.get(rgb[:, :, ::-1])
+        if not fs: 
+            print(f'  얼굴 없음: {os.path.basename(p)}'); continue
+        f = max(fs, key=lambda q: (q.bbox[2]-q.bbox[0]) * (q.bbox[3]-q.bbox[1]))
+        embs.append(f.normed_embedding.astype(np.float32))
+        used.append((os.path.basename(p), float(f.det_score)))
+    for n, d in used: print(f'  기준 {n}  (신뢰도 {d:.2f})')
+    if not embs: sys.exit('기준사진에서 얼굴을 못 찾았습니다.')
+    return np.asarray(embs, np.float32)
+
+
+def match(args):
+    """기준사진과 닮은 얼굴이 있는 사진만 골라 점수를 매긴다."""
+    data = json.load(open(os.path.join(args.indir, WORK)))
+    recs = data['recs']
+    R = load_refs(args.ref)
+    print(f'기준 얼굴 {len(R)}개')
+
+    cands, sims = [], []
+    for r in recs:
+        best = None
+        for f in r['faces']:
+            if f['area'] < args.min_face: continue
+            e = np.asarray(f['emb'], np.float32)
+            sim = float((R @ e).max())          # 기준 중 가장 닮은 정도
+            sims.append(sim)
+            if sim < args.sim: continue
+            sc = score_one(r, f) + 14 * min(1.0, (sim - args.sim) / 0.26)
+            if best is None or sc > best[0]: best = (sc, f, sim)
+        if best:
+            cands.append(dict(path=r['path'], ts=r['ts'], score=best[0],
+                              sim=best[2], area=best[1]['area'],
+                              others=len(r['faces']) - 1))
+    if sims:
+        q = np.percentile(sims, [50, 90, 97, 99])
+        print(f'닮음 분포  중앙 {q[0]:.2f}  상위10% {q[1]:.2f}  상위3% {q[2]:.2f}  상위1% {q[3]:.2f}')
+    if not cands:
+        sys.exit(f'--sim {args.sim} 이상으로 닮은 얼굴이 없습니다. 값을 낮추거나 '
+                 f'마스크 없는 기준사진을 더 넣어주세요.')
+    print(f'후보 {len(cands)}장')
+    finish(args, cands)
+
+
 def pick(args):
     data = json.load(open(os.path.join(args.indir, WORK)))
     recs = data['recs']
@@ -255,7 +307,10 @@ def pick(args):
     if not cands:
         sys.exit('해당 묶음에서 쓸 만한 사진을 못 찾았습니다. --min-face 를 낮춰보세요.')
     print(f'후보 {len(cands)}장')
+    finish(args, cands)
 
+
+def finish(args, cands):
     # ---- 비슷한 컷(연사) 정리: 시간이 가깝고 그림이 닮았으면 점수 높은 쪽만 ----
     cands.sort(key=lambda c: c['ts'])
     for c in cands:
@@ -322,7 +377,8 @@ def contact(chosen, out, cols=6, cell=330):
         y = PAD + (i // cols) * (cell + PAD + 26)
         sheet.paste(im, (x, y))
         d.text((x + 4, y + cell + 3),
-               f'{i+1:02d}  {datetime.fromtimestamp(c["ts"]):%y.%m}  {c["score"]:.0f}',
+               f'{i+1:02d}  {datetime.fromtimestamp(c["ts"]):%y.%m}  {c["score"]:.0f}'
+               + (f'  ~{c["sim"]:.2f}' if 'sim' in c else ''),
                fill=(240, 220, 170), font=font)
     sheet.save(out, quality=92)
 
@@ -347,6 +403,17 @@ if __name__ == '__main__':
     b.add_argument('--hamming', type=int, default=8, help='닮음 판정 (작을수록 엄격)')
     b.add_argument('--out', default=None)
     b.set_defaults(func=pick)
+
+    c = sub.add_parser('match', help='기준사진과 닮은 사람의 잘 나온 사진 N장')
+    c.add_argument('indir')
+    c.add_argument('--ref', required=True, help='기준사진이 들어있는 폴더')
+    c.add_argument('--sim', type=float, default=0.34, help='닮음 기준 (높일수록 엄격)')
+    c.add_argument('--n', type=int, default=24)
+    c.add_argument('--min-face', type=float, default=0.010)
+    c.add_argument('--burst', type=float, default=150.0)
+    c.add_argument('--hamming', type=int, default=8)
+    c.add_argument('--out', default=None)
+    c.set_defaults(func=match)
 
     args = ap.parse_args()
     args.func(args)
