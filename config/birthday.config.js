@@ -49,13 +49,14 @@ window.LETTER = {
   /* 소리 */
   voice   : 'assets/voice.m4a',   // 아빠 목소리 (다듬은 것)
   voiceEnd: 182.3,                // 마지막 말이 끝나는 시각
-  music   : 'assets/bgm.m4a',     // The Blessing — 내레이션 구간은 눌러 둔다
-  duration: 214.0,                // 목소리 뒤 엔딩 몽타주까지
+  music   : 'assets/mix.m4a',     // 목소리 + The Blessing (말할 땐 음악이 물러난다)
+  duration: 211.869,              // 목소리 뒤 엔딩 몽타주까지 (mix.m4a 길이)
 
   pace: { intro: 1.8, ending: 31.7 },
 
   /* 오른쪽 사진 기둥 — pick.py 가 고른 사진을 시간순으로 넣습니다 */
-  photos: [],
+  photos: ['assets/p01.jpg','assets/p02.jpg','assets/p03.jpg','assets/p04.jpg',
+            'assets/p05.jpg','assets/p06.jpg','assets/p07.jpg','assets/p08.jpg','assets/p09.jpg'],
   photoHold: 7.2,
   photoFade: 1.5,
 
