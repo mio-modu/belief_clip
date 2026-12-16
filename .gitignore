@@ -21,3 +21,5 @@ src/birthday/assets/*.heic
 src/birthday/assets/*.m4a
 src/birthday/assets/*.mp3
 photos/
+src/birthday/voice.json
+src/birthday/voice.txt
