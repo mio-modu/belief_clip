@@ -50,7 +50,7 @@ window.LETTER = {
   voice   : 'assets/voice.m4a',   // 아빠 목소리 (다듬은 것)
   voiceEnd: 186.5,                // 마지막 말이 끝나는 시각
   music   : 'assets/mix.m4a',     // 목소리 + The Blessing (말할 땐 음악이 물러난다)
-  duration: 215.306,              // 목소리 뒤 엔딩 몽타주까지 (mix.m4a 길이)
+  duration: 215.90,              // 목소리 뒤 엔딩 몽타주까지 (mix.m4a 길이)
 
   pace: { intro: 1.8, ending: 31.7 },
 
