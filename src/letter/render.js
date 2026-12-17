@@ -9,10 +9,11 @@ const FPS = 30;
   const wi = parseInt(process.argv[2] || '0', 10);
   const wn = parseInt(process.argv[3] || '1', 10);
   const OUT = process.argv[4] || path.join(__dirname, '../../frames_bd');
+  const CFG = process.env.LETTER_CFG || 'birthday';
 
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
-  await p.goto('file://' + path.join(__dirname, 'index.html'));
+  await p.goto('file://' + path.join(__dirname, 'index.html') + '?c=' + CFG);
   await p.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
 
   const DUR = await p.evaluate(() => window.LETTER.duration);

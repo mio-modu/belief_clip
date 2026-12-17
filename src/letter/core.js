@@ -86,8 +86,39 @@ const gid = i => document.getElementById(i);
 const BLOCKS = [];
 if (CFG.title) BLOCKS.push({ t:'title', lines:[CFG.title], at:0, end:PACE.intro });
 (CFG.blocks || []).forEach(b => BLOCKS.push({
-  t: b.sign ? 'p' : 'p', lines: b.lines, at: b.at, end: b.end,
+  t: 'p', lines: b.lines, at: b.at, end: b.end,
 }));
+
+/* 녹음이 아직 없을 때 — 음악 길이에서 역산해 덩이마다 시간을 나눈다.
+   글자 수로 나누지 않는다. 사람은 마침표에서 가장 오래 쉬고, 쉼표에서
+   조금 쉬며, 줄이 바뀔 때 한 번 더 쉰다. 그 '쓰는 품'에 비례해 나눈다.
+   초벌을 먼저 보여 주고 나서 녹음을 받기 위한 길이다.                 */
+function writeCost(lines) {
+  let c = 4.5;                                   // 덩이 하나가 시작할 때의 숨
+  lines.forEach((ln, i) => {
+    for (const ch of ln) {
+      if (ch === '.' || ch === '!' || ch === '?' || ch === '…') c += 3.0;
+      else if (ch === ',') c += 1.9;
+      else if (ch === ' ') c += 0.5;
+      else c += 1.0;
+    }
+    if (i < lines.length - 1) c += 1.8;          // 줄바꿈
+  });
+  return c;
+}
+if (MODE.timing === 'auto') {
+  const body = BLOCKS.filter(b => b.t === 'p');
+  const costs = body.map(b => writeCost(b.lines));
+  const tot = costs.reduce((a, b) => a + b, 0) || 1;
+  const t0 = PACE.intro + 0.6;
+  const span = Math.max(8, (CFG.voiceEnd || DUR - PACE.ending) - t0);
+  let at = t0;
+  body.forEach((b, i) => {
+    const w = span * (costs[i] / tot);
+    b.at = at; b.end = at + w * 0.86;            // 덩이 사이에 숨을 남긴다
+    at += w;
+  });
+}
 if (CFG.signature) {
   const last = BLOCKS[BLOCKS.length-1];
   BLOCKS.push({ t:'sign', lines:[CFG.signature], at:last.end+0.2, end:last.end+2.2 });

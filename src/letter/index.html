@@ -118,6 +118,9 @@ body.stage-plate #photocol,body.stage-plate #backdrop{display:none}
   background:var(--caret,#ffd9a0);border-radius:2px;
   box-shadow:0 0 18px rgba(255,200,130,.55), 0 0 42px rgba(255,170,90,.26)}
 body.surface-type #pencil{display:none}
+/* 타이핑 화면은 글자가 주인공이다 — 바탕을 가라앉힌다 */
+body.surface-type #backdrop{filter:saturate(.30) brightness(.50) contrast(1.06)}
+body.surface-type #warm{opacity:.30}
 body.surface-type .sheet{background:none!important;box-shadow:none!important;
   -webkit-mask-image:none!important;mask-image:none!important;filter:none!important}
 body.surface-type .sheet .rule,body.surface-type .sheet .tex,
@@ -192,7 +195,11 @@ body.surface-type .blk.sign{font-family:'Sans',sans-serif;font-weight:400;color:
   <div id="black"></div>
 </div>
 <!-- 설정 한 줄만 바꾸면 다른 영상이 됩니다 -->
-<script src="../../config/birthday.config.js"></script>
+<script>
+  /* 어느 설정으로 만들 영상인지 — index.html?c=이름 (없으면 birthday) */
+  var CFGNAME = new URLSearchParams(location.search).get('c') || 'birthday';
+  document.write('<scr'+'ipt src="../../config/' + CFGNAME + '.config.js"></scr'+'ipt>');
+</script>
 
 <!-- 1) 뼈대: 설정·글 덩이·페이지 나누기·자리 재기 -->
 <script src="core.js"></script>
