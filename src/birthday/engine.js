@@ -304,6 +304,12 @@ function measure() {
    값은 전부 t 의 순수 함수 — 몇 번을 렌더해도 같은 그림이 나온다.
    ------------------------------------------------------------------ */
 const SRCS = CFG.photos && CFG.photos.length ? CFG.photos : [];
+/* 중간에 끼워 넣는 영상 토막 — photos 의 몇 번째 자리를 영상으로 바꾼다.
+   사진 대신 <video> 를 놓고, 렌더할 때 currentTime 을 그 시각으로 돌린다.
+   뒤에 깔리는 흐린 배경판은 그 자리의 사진(포스터)을 그대로 쓴다. */
+const CLIPS = {};
+(CFG.clips || []).forEach(c => { CLIPS[c.at] = c; });
+const vidEls = [];
 const phEls = [], bdEls = [], SHOT = [];
 
 /* 카메라 무브 표 — [이름, 시작배율, 끝배율, x0,x1, y0,y1, 회전0,회전1, 이징] */
@@ -424,9 +430,19 @@ function buildPhotos() {
         ph.style.height = '50%';
         if (k === 1) ph.style.borderTop = '3px solid rgba(14,9,4,.85)';
       }
-      const im = document.createElement('div');
-      im.className = 'im';
-      im.style.backgroundImage = `url('${SRCS[pi]}')`;
+      const clip = CLIPS[pi];
+      let im;
+      if (clip) {
+        im = document.createElement('video');
+        im.className = 'im';
+        im.muted = true; im.playsInline = true; im.preload = 'auto';
+        im.src = clip.src;
+        vidEls.push(im);
+      } else {
+        im = document.createElement('div');
+        im.className = 'im';
+        im.style.backgroundImage = `url('${SRCS[pi]}')`;
+      }
       const lk = document.createElement('div');
       lk.className = 'lk';
       ph.appendChild(im); ph.appendChild(lk);
@@ -441,7 +457,7 @@ function buildPhotos() {
 
       const E = ENTRIES[entry];
       SHOT.push({
-        gi, entry, E, mood, move: M, mname: M[0], lb,
+        gi, entry, E, mood, move: M, mname: M[0], lb, clip,
         tIn : bound[gi],
         tOut: bound[gi + 1],
         half: g.length > 1,
@@ -512,6 +528,22 @@ function shotStyle(s, t) {
   return { o, mask, ty, sc, blur, x, y, z, r, bri, sat, con: md.con, sepia: md.sepia, lo, lx };
 }
 
+/* 영상 되감기 — 프레임을 긁기 전에 그 시각으로 정확히 가 있어야 한다 */
+let SEEKS = [];
+function seekTo(v, u) {
+  if (v._at === u && v._painted) return;
+  SEEKS.push(new Promise(res => {
+    let fired = false;
+    const fin = () => { if (fired) return; fired = true; v._at = u; v._painted = true; res(); };
+    /* 'seeked' 는 자리만 옮겨진 때라 아직 화면에 안 그려져 있을 수 있다.
+       requestVideoFrameCallback 은 그 프레임이 실제로 표시된 뒤에 불린다. */
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(fin);
+    else v.addEventListener('seeked', fin, { once: true });
+    v.currentTime = u;
+    setTimeout(fin, 3000);
+  }));
+}
+
 function drawPhotos(t) {
   let flash = 0;
   for (let i = 0; i < phEls.length; i++) {
@@ -539,6 +571,12 @@ function drawPhotos(t) {
     e.im.style.transform =
       `translate3d(${st.x.toFixed(1)}px,${st.y.toFixed(1)}px,0) scale(${st.z.toFixed(4)})` +
       (st.r ? ` rotate(${st.r.toFixed(2)}deg)` : '');
+    if (s.clip) {
+      /* 토막이 숏보다 짧으면 느린 화면으로 늘려 채운다 (최소 0.45배) */
+      const span = Math.max(1, s.t1 - s.t0);
+      const spd = Math.max(0.45, Math.min(1, s.clip.dur / span));
+      seekTo(e.im, cl((t - s.t0) * spd, 0, s.clip.dur - 0.034));
+    }
     e.im.style.filter =
       `brightness(${st.bri.toFixed(3)}) saturate(${st.sat.toFixed(3)}) contrast(${st.con.toFixed(3)})` +
       (st.sepia > 0.005 ? ` sepia(${st.sepia.toFixed(3)})` : '') +
@@ -827,6 +865,7 @@ function drawFx(t) {
 /* ---------------- 한 프레임 ---------------- */
 const black = gid('black');
 function renderAt(t) {
+  SEEKS = [];
   drawColumn(t);
   if (t < T_MONT) drawPhotos(t);
   drawEnding(t);
@@ -851,6 +890,7 @@ function renderAt(t) {
   }
   drawDust(t, (1 - smooth(inv(t, T_LIFT, T_LIFT+2.4))) * 0.9);
   black.style.opacity = smooth(inv(t, T_BLACK, DUR-0.2)).toFixed(3);
+  if (SEEKS.length) return Promise.all(SEEKS).then(() => {});
 }
 
 async function boot() {
@@ -865,6 +905,25 @@ async function boot() {
   buildPages();
   measure();
   buildPhotos();
+  /* 영상은 다 읽고, 첫 프레임까지 그려 둔 뒤에 렌더를 시작한다 */
+  await Promise.all(vidEls.map(v => new Promise(r => {
+    if (v.readyState >= 2) return r();
+    v.addEventListener('loadeddata', r, {once:true});
+    v.addEventListener('error', r, {once:true});
+    setTimeout(r, 15000);
+  })));
+  /* 디코더를 깨운다 — 앞·중간·뒤를 한 번씩 밟아 두면 첫 프레임이 검게 나오지 않는다 */
+  const paint = (v, u) => new Promise(r => {
+    let f = false; const fin = () => { if (!f) { f = true; r(); } };
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(fin);
+    else v.addEventListener('seeked', fin, { once: true });
+    v.currentTime = u;
+    setTimeout(fin, 6000);
+  });
+  for (const u of [0.04, 1.2, 3.0, 0.04]) {
+    await Promise.all(vidEls.map(v => paint(v, Math.min(u, (v.duration || 7) - 0.05))));
+  }
+  vidEls.forEach(v => { v._painted = true; v._at = 0.04; });
 
   window.__pageInfo = PAGES.map((p,i) => ({
     page:i, glyphs:p._chars.length, h:p._h, cap:p._cap, fits:p._fits,
