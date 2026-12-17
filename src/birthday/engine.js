@@ -392,7 +392,7 @@ function buildPhotos() {
   for (let i = 0, a = 0; i < wts.length; i++) { a += wts[i]; bound.push(a / sum * span); }
 
   /* 3) 숏마다 무브와 등장 방법을 고른다 — 바로 앞 숏과 겹치지 않게 */
-  let lastMove = -1, lastEntry = '';
+  let lastMove = -1, lastEntry = '', roseYet = false;
   groups.forEach((g, gi) => {
     const f = (bound[gi] + bound[gi + 1]) / 2 / span;
     const mood = moodAt(f);
@@ -404,6 +404,8 @@ function buildPhotos() {
                :            E_MOVE.concat(E_SNAP);
     let entry = pool[Math.floor(rnd(gi * 9.13 + 4) * pool.length) % pool.length];
     if (entry === lastEntry) entry = pool[(Math.floor(rnd(gi * 9.13 + 4) * pool.length) + 1) % pool.length];
+    /* 편지가 돌아서는 자리 — 여기선 빛이 한 번 번지며 넘어간다 */
+    if (!roseYet && mood.key === 'rise' && gi > 0) { entry = 'bloom'; roseYet = true; }
     lastEntry = entry;
 
     g.forEach((pi, k) => {
