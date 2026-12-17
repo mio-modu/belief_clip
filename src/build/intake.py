@@ -46,12 +46,63 @@ def natural(s):
     return [int(x) if x.isdigit() else x.lower() for x in re.split(r'(\d+)', s)]
 
 
+def spread(items, k):
+    """고르게 k 장을 뽑는다(앞뒤 끝을 포함)."""
+    if k >= len(items):
+        return list(items)
+    if k <= 1:
+        return [items[len(items)//2]]
+    idx = [round(i*(len(items)-1)/(k-1)) for i in range(k)]
+    out, seen = [], set()
+    for i in idx:
+        while i in seen and i+1 < len(items):
+            i += 1
+        seen.add(i); out.append(items[i])
+    return out
+
+
+def pick_arc(files, n, ratio):
+    """찍은 날짜의 폭을 셋으로 나눠, 비율대로 뽑아 시간순으로 돌려준다.
+
+    어린 시절은 몇 장만, 가운데서 몇 장, 그리고 대부분을 현재로 —
+    편지가 '열두 해 전'에서 시작해 '앞으로 남은 날들'로 가는 흐름과 맞춘다.
+    """
+    ts = [shot_time(f) for f in files]
+    t0, t1 = min(ts), max(ts)
+    span = (t1 - t0).total_seconds() or 1.0
+    eras = [[], [], []]
+    for f, t in zip(files, ts):
+        q = (t - t0).total_seconds() / span
+        eras[0 if q < 1/3 else 1 if q < 2/3 else 2].append(f)
+    for e in eras:
+        e.sort(key=shot_time)
+
+    tot = sum(ratio)
+    want = [max(0, round(n * r / tot)) for r in ratio]
+    # 사진이 모자란 시대의 몫은 가장 최근 쪽으로 넘긴다
+    short = 0
+    for i in (0, 1, 2):
+        if want[i] > len(eras[i]):
+            short += want[i] - len(eras[i]); want[i] = len(eras[i])
+    want[2] = min(len(eras[2]), want[2] + short)
+
+    out = []
+    for e, k in zip(eras, want):
+        out += spread(e, k)
+    out.sort(key=shot_time)
+    for i, (lbl, e, k) in enumerate(zip(('어린시절', '중간', '현재'), eras, want)):
+        print('  %s  가진 것 %d장 → %d장' % (lbl, len(e), k))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('src')
     ap.add_argument('--order', default='date', choices=('date', 'name'))
     ap.add_argument('--long', type=int, default=1800, help='긴 변 최대 픽셀')
     ap.add_argument('--max', type=int, default=0, help='최대 장수 (0=전부)')
+    ap.add_argument('--n', type=int, default=0, help='최종 장수 (--arc 와 함께)')
+    ap.add_argument('--arc', default='', help="시대별 비율, 예 '2:3:7' = 어린시절:중간:현재")
     ap.add_argument('--quality', type=int, default=92)
     a = ap.parse_args()
 
@@ -64,6 +115,11 @@ def main():
                if a.order == 'date' else (lambda f: natural(os.path.basename(f))))
     if a.max:
         files = files[:a.max]
+
+    # 흐름 짜기 — 어린 시절 몇 장, 중간 몇 장, 그리고 현재로 돌아온다
+    if a.arc and a.n:
+        files = pick_arc(files, a.n, [int(x) for x in a.arc.split(':')])
+        print('흐름: %s → %d장\n' % (a.arc, len(files)))
 
     for old in glob.glob(os.path.join(DEST, 'p[0-9][0-9].jpg')):
         os.remove(old)
