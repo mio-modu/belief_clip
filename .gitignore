@@ -24,3 +24,10 @@ photos/
 src/birthday/voice.json
 src/birthday/voice.txt
 frames_bd/
+
+# 합친 엔진의 소재 — 어떤 집 사진이든 여기로 들어온다. 통째로 막는다.
+# (코드가 아닌 것은 전부. 새 확장자가 생겨도 새지 않게 화이트리스트로 둔다)
+src/letter/assets/*
+!src/letter/assets/.gitkeep
+src/letter/voice.json
+src/letter/voice.txt
