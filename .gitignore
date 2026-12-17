@@ -23,3 +23,4 @@ src/birthday/assets/*.mp3
 photos/
 src/birthday/voice.json
 src/birthday/voice.txt
+frames_bd/
