@@ -336,19 +336,25 @@ const LB_MOVES = [
 ];
 /* 들어오는 방법 — dur: 전환에 쓰는 시간, cover: 앞 장을 덮으며 들어오는가 */
 const ENTRIES = {
-  dissolve : { dur: 1.30, cover: false },
-  wipeUp   : { dur: 0.95, cover: true  },
-  wipeDown : { dur: 0.95, cover: true  },
-  wipeLeft : { dur: 0.90, cover: true  },
-  slideUp  : { dur: 0.80, cover: true  },
-  slideOver: { dur: 0.75, cover: true  },
-  focusIn  : { dur: 1.15, cover: false },
-  dropIn   : { dur: 0.70, cover: false },
-  flashCut : { dur: 0.26, cover: false },
+  /* dur: 넘어가는 데 걸리는 시간, cover: 앞 숏을 덮으며 들어오는지,
+     exit: 그때 물러나는 앞 숏이 지어야 할 표정 */
+  dissolve : { dur: 1.30, cover: false, exit: 'drift'   },
+  softMelt : { dur: 1.62, cover: false, exit: 'defocus' },  // 깊게 풀리는 디졸브
+  wipeUp   : { dur: 0.95, cover: true,  exit: 'hold'    },
+  wipeDown : { dur: 0.95, cover: true,  exit: 'hold'    },
+  wipeLeft : { dur: 0.90, cover: true,  exit: 'hold'    },
+  wipeDiag : { dur: 1.06, cover: true,  exit: 'hold'    },  // 사선으로 쓸어 들어온다
+  slideUp  : { dur: 0.80, cover: true,  exit: 'recede'  },
+  slideOver: { dur: 0.75, cover: true,  exit: 'hold'    },
+  focusIn  : { dur: 1.15, cover: false, exit: 'defocus' },
+  dropIn   : { dur: 0.70, cover: false, exit: 'recede'  },
+  flashCut : { dur: 0.26, cover: false, exit: 'blowout' },
+  bloom    : { dur: 1.08, cover: false, exit: 'blowout' },  // 빛이 번지며 넘어간다
+  whip     : { dur: 0.44, cover: false, exit: 'smear'   },  // 휙 스치며 넘어간다
 };
-const E_SOFT = ['dissolve','focusIn','dissolve','dropIn','focusIn'];
-const E_MOVE = ['wipeUp','slideUp','wipeLeft','slideOver','wipeDown'];
-const E_SNAP = ['flashCut','dropIn','slideOver'];
+const E_SOFT = ['dissolve','focusIn','softMelt','dropIn','focusIn','dissolve','softMelt'];
+const E_MOVE = ['wipeUp','slideUp','wipeDiag','wipeLeft','slideOver','wipeDown','wipeDiag'];
+const E_SNAP = ['whip','bloom','dropIn','slideOver','flashCut','whip'];
 
 /* 편지가 흘러가는 결에 맞춘 색감·속도 */
 function moodAt(f) {
@@ -473,11 +479,18 @@ function buildPhotos() {
     const s = SHOT[i];
     const nextSame = SHOT[i + 1] && SHOT[i + 1].gi === s.gi;
     const nx = SHOT.find((q, j) => j > i && q.gi > s.gi);
-    s.fin  = s.E.dur;
+    /* 잔잔한 대목에선 더 길게, 차오르는 대목에선 더 빠르게 넘긴다 */
+    const mk = s.mood.key;
+    s.fin  = s.E.dur * (mk === 'tender' ? 1.24 : mk === 'warm' ? 1.12 : mk === 'rise' ? 0.88 : 1);
     s.t0   = s.gi === 0 ? 0 : s.tIn - (s.E.cover ? 0 : s.fin * 0.55);
-    if (!nx) { s.t1 = DUR; s.fout = 1.4; }
-    else if (nx.E.cover) { s.t1 = nx.tIn + nx.E.dur + 0.06; s.fout = 0.10; }
-    else { s.fout = nx.E.dur; s.t1 = nx.tIn + nx.E.dur * 0.45; }
+    if (!nx) { s.t1 = DUR; s.fout = 1.4; s.exit = 'hold'; }
+    else {
+      const nfin = nx.E.dur * (nx.mood.key === 'tender' ? 1.24 : nx.mood.key === 'warm' ? 1.12
+                             : nx.mood.key === 'rise' ? 0.88 : 1);
+      s.exit = nx.E.exit;
+      if (nx.E.cover) { s.t1 = nx.tIn + nfin + 0.06; s.fout = Math.max(0.10, nfin * 0.55); }
+      else            { s.t1 = nx.tIn + nfin * 0.45; s.fout = nfin; }
+    }
     s.last = !nx && !nextSame;
   }
 }
@@ -487,36 +500,64 @@ function shotStyle(s, t) {
   const inP  = inv(t, s.t0, s.t0 + s.fin);
   const outP = s.t1 >= DUR ? 0 : inv(t, s.t1 - s.fout, s.t1);
   let o = 1, mask = '', ty = 0, sc = 1, blur = 0;
+  let zm = 1, sxo = 0, briM = 1, satM = 1;
   /* 와이프는 칼로 자르지 않는다 — 가장자리에 10% 폭의 번짐을 둔다 */
   const FEA = 10;
-  const wipe = (dir, p) => {
-    const e = easeIO(p) * (100 + FEA*2) - FEA;
-    return `linear-gradient(to ${dir}, #000 ${e.toFixed(2)}%, rgba(0,0,0,0) ${(e+FEA).toFixed(2)}%)`;
+  const band = p => {
+    const e = easeIO(p) * (100 + FEA * 2) - FEA;
+    return `#000 ${e.toFixed(2)}%, rgba(0,0,0,0) ${(e + FEA).toFixed(2)}%`;
   };
+  const wipe  = (dir, p) => `linear-gradient(to ${dir}, ${band(p)})`;
+  const wipeD = (deg, p) => `linear-gradient(${deg}deg, ${band(p)})`;
 
   switch (s.entry) {
     case 'wipeUp':    o = inP > 0 ? 1 : 0; mask = wipe('top', inP); break;
     case 'wipeDown':  o = inP > 0 ? 1 : 0; mask = wipe('bottom', inP); break;
     case 'wipeLeft':  o = inP > 0 ? 1 : 0; mask = wipe('left', inP); break;
+    case 'wipeDiag':  o = inP > 0 ? 1 : 0; mask = wipeD(s.sdir > 0 ? 116 : 64, inP); break;
     case 'slideUp':   o = inP > 0 ? 1 : 0; ty = (1 - easeOut(inP)) * 1080 * (s.half ? 0.5 : 1); break;
     case 'slideOver': o = inP > 0 ? 1 : 0; ty = (1 - easeIO(inP)) * -1080 * (s.half ? 0.5 : 1); break;
     case 'focusIn':   o = smooth(inP); blur = (1 - easeOut(inP)) * 17; break;
+    case 'softMelt':  o = smooth(inP); blur = (1 - easeOut(inP)) * 7; zm = 1 + (1 - easeOut(inP)) * 0.022; break;
     case 'dropIn':    o = smooth(Math.min(1, inP * 1.7)); sc = 1 + (1 - easeOut(inP)) * 0.055; break;
     case 'flashCut':  o = inP > 0.22 ? 1 : inP / 0.22; break;
+    case 'bloom': {   /* 빛이 한 번 번졌다 가라앉으며 사진이 드러난다 */
+      const q = 1 - easeOut(inP);
+      o = smooth(Math.min(1, inP * 1.35)); briM = 1 + q * 0.52; satM = 1 - q * 0.34; blur = q * 6;
+      break;
+    }
+    case 'whip': {    /* 카메라를 휙 돌린 것처럼 흘러 들어온다 */
+      const q = 1 - easeOut(inP);
+      o = inP > 0.10 ? 1 : inP / 0.10; sxo = q * 155 * s.sdir; blur = q * 21;
+      break;
+    }
     default:          o = smooth(inP);
   }
-  if (outP > 0) { const f = 1 - smooth(outP); o *= f; if (s.entry === 'focusIn') blur += outP * 5; }
+
+  /* 물러나는 숏도 가만히 있지 않는다 — 들어오는 숏의 등장과 짝이 되게 */
+  if (outP > 0) {
+    const g = smooth(outP), eo = easeIO(outP);
+    o *= 1 - g;
+    switch (s.exit) {
+      case 'defocus': blur += eo * 15; zm *= 1 + eo * 0.034; break;
+      case 'drift':   zm *= 1 + eo * 0.020; briM *= 1 + eo * 0.03; break;
+      case 'recede':  zm *= 1 - eo * 0.026; break;
+      case 'smear':   blur += eo * 21; sxo -= eo * 140 * s.sdir; break;
+      case 'blowout': briM *= 1 + eo * 0.46; satM *= 1 - eo * 0.30; blur += eo * 4; break;
+      default: break;
+    }
+  }
 
   /* 카메라 무브 */
   const M = s.move, ez = EASE[M[9]] || easeIO;
   const p = ez(cl((t - s.tIn) / Math.max(s.tOut - s.tIn, 0.5), -0.25, 1.25));
-  const x = lerp(M[3], M[4], p), y = lerp(M[5], M[6], p);
-  const z = lerp(M[1], M[2], p), r = lerp(M[7], M[8], p);
+  const x = lerp(M[3], M[4], p) + sxo, y = lerp(M[5], M[6], p);
+  const z = lerp(M[1], M[2], p) * zm, r = lerp(M[7], M[8], p);
 
   /* 색감 — 숏 안에서도 아주 조금 흘러간다 */
   const md = s.mood, q = cl((t - s.tIn) / Math.max(s.tOut - s.tIn, 0.5), 0, 1);
-  const bri = md.bri * lerp(0.975, 1.03, q);
-  const sat = md.sat * lerp(0.97, 1.03, q);
+  const bri = md.bri * lerp(0.975, 1.03, q) * briM;
+  const sat = md.sat * lerp(0.97, 1.03, q) * satM;
 
   /* 빛 스침 */
   let lo = 0, lx = 0;
@@ -585,7 +626,10 @@ function drawPhotos(t) {
     if (st.lo > 0.004) e.lk.style.transform = `translate3d(${st.lx.toFixed(1)}%,0,0)`;
     bdEls[i].style.opacity = (st.o * 0.95).toFixed(3);
 
-    if (s.entry === 'flashCut') flash = Math.max(flash, (1 - inv(t, s.t0, s.t0 + 0.34)) * 0.5 * inv(t, s.t0 - 0.06, s.t0));
+    if (s.entry === 'flashCut')
+      flash = Math.max(flash, (1 - inv(t, s.t0, s.t0 + 0.34)) * 0.50 * inv(t, s.t0 - 0.06, s.t0));
+    if (s.entry === 'bloom')
+      flash = Math.max(flash, (1 - inv(t, s.t0, s.t0 + 0.95)) * 0.30 * inv(t, s.t0 - 0.12, s.t0));
   }
   gid('pcflash').style.opacity = flash.toFixed(3);
   /* 필름 그레인 — 프레임마다 자리를 조금씩 옮겨 입자가 살아 있게 */
