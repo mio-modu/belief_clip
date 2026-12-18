@@ -34,3 +34,7 @@ src/letter/voice.txt
 
 # 녹음용 대본 (작업 문서)
 대본/
+
+# 파이썬이 만드는 캐시
+__pycache__/
+*.pyc
