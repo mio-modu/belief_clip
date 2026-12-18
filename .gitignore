@@ -31,3 +31,6 @@ src/letter/assets/*
 !src/letter/assets/.gitkeep
 src/letter/voice.json
 src/letter/voice.txt
+
+# 녹음용 대본 (작업 문서)
+대본/

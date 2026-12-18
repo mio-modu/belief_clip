@@ -34,6 +34,44 @@ SRC2=뒷곡.mp3 SEGS2="184.190:15" BAR2=1.8400 MUSEND=215.90 \
   `requestVideoFrameCallback` 을 기다린다. 안 그러면 검은 프레임이 섞인다.
   영상은 전부 키프레임으로 인코딩해 둔다(`-g 1 -sc_threshold 0`).
 
+## 엔진
+
+**`src/letter/` 하나만 쓴다.** `src/scene/`(멘토용)과 `src/birthday/`(생일용)는
+합치기 전의 복사본이다. 새 영상은 설정만 새로 쓴다. 복사하지 않는다.
+
+설정의 `mode` 네 축으로 갈라진다. 없으면 넣어 둔 재료를 보고 알아서 고른다.
+
+| 축 | 값 |
+|---|---|
+| `stage` | `column` 오른쪽 사진 기둥 / `plate` 배경 그림판 |
+| `surface` | `paper` 편지지+연필 손글씨 / `type` 커서 타이핑 |
+| `ending` | `montage` 사진 몽타주 / `finale` 단체사진 / `fade` |
+| `timing` | `voice` 녹음에 맞춤(블록에 at/end) / `auto` 음악 길이에서 역산 |
+
+```bash
+LETTER_CFG=이름 JOBS=6 bash make-bd.sh out/영상.mp4   # config/이름.config.js 를 읽는다
+```
+브라우저로 볼 때는 `src/letter/index.html?c=이름`.
+
+파일은 역할대로 나뉘어 있다 — `core.js`(뼈대) / `stage-*.js` / `surface-*.js` /
+`ending-*.js` / `fx-*.js` / `engine.js`(조립). 플레인 스크립트라 `file://` 에서
+그냥 읽힌다. ES 모듈로 바꾸지 말 것 — `file://` 에서 막힌다.
+
+**같은 이름의 `const` 를 두 파일에 두면 안 된다.** 전역이 하나다.
+표면끼리는 `drawPaper` / `drawType` 처럼 이름을 달리 두고 `engine.js` 가 고른다.
+
+## 사진을 그림으로
+
+```bash
+python3 -I src/build/illust.py src/letter/assets --style 수채 --arc 1.0:0.0
+```
+`--arc` 는 첫 장에서 끝 장으로 가며 그림의 세기를 기울인다. 오래된 사진은
+그림으로, 최근 사진은 사진 그대로 — 영상이 흐르는 동안 그림이 사진이 된다.
+
+**얼굴은 반드시 되살려 섞는다(`--face`).** 안 그러면 입매가 뭉개지고 눈이
+검은 덩어리가 된다. 고전 필터의 한계이지 설정 문제가 아니다.
+원본은 `orig/` 에 남는다.
+
 ## 지켜야 할 것
 
 - 가족 사진, 음성, 받아쓴 내용, 내보낸 영상은 git 에 올리지 않는다(`.gitignore` 확인).
