@@ -25,8 +25,8 @@ CFG  = os.path.join(ROOT, 'config', 'birthday.config.js')
 EXT  = ('.jpg', '.jpeg', '.png', '.heic', '.heif', '.webp')
 
 
-def shot_time(path):
-    """찍은 시각. 없으면 파일 수정시각."""
+def exif_time(path):
+    """사진에 박혀 있는 찍은 시각."""
     try:
         with Image.open(path) as im:
             ex = im.getexif()
@@ -39,6 +39,41 @@ def shot_time(path):
                         pass
     except Exception:
         pass
+    return None
+
+
+def name_time(path):
+    """파일 이름이 연도로 시작하면 그 연도를 쓴다.
+
+    앨범에서 폰으로 찍어 온 옛날 사진은 EXIF 가 '오늘'로 찍혀서 그냥 두면
+    최근 사진 사이에 섞여 버린다. 이름을 '1975-03 결혼.jpg' 처럼 지어 두면
+    그 연도로 자리를 잡는다. 폰 사진의 '20240315_143022.jpg' 도 같은 규칙으로
+    읽히므로 따로 손볼 것이 없다."""
+    b = os.path.basename(path)
+    m = re.match(r'(19\d{2}|20\d{2})[-_. ]?(\d{2})?[-_. ]?(\d{2})?', b)
+    if not m:
+        return None
+    y = int(m.group(1))
+    if y > datetime.date.today().year:
+        return None
+    mo = int(m.group(2) or 0) or 1
+    dd = int(m.group(3) or 0) or 1
+    if not 1 <= mo <= 12:
+        mo = 1
+    if not 1 <= dd <= 28:
+        dd = 1
+    return datetime.datetime(y, mo, dd)
+
+
+def shot_time(path):
+    """찍은 시각. 이름의 연도가 먼저, 그다음 EXIF, 마지막이 파일 수정시각."""
+    nt, et = name_time(path), exif_time(path)
+    if nt and et and nt.date() == et.date():
+        return et                                    # 같은 날이면 시각까지 있는 쪽
+    if nt:
+        return nt
+    if et:
+        return et
     return datetime.datetime.fromtimestamp(os.path.getmtime(path))
 
 
